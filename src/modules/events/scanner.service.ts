@@ -25,6 +25,18 @@ export interface ScanResult {
     houseColor: string;
     // Medical fields only included when operationally needed (pending/first check-in)
     hasMedicalCondition?: boolean;
+    // PDPA signal-only breakdown: WHICH categories are flagged, as booleans — no
+    // free-text content. Sent to every scanning role (registration/organizer/smo
+    // included), unlike the raw string fields below which stay admin/super_admin-only.
+    medicalFlags?: {
+      chronicDiseases: boolean;
+      medicalHistory: boolean;
+      drugAllergies: boolean;
+      foodAllergies: boolean;
+      dietaryRestrictions: boolean;
+      faintingHistory: boolean;
+      emergencyMedication: boolean;
+    };
     chronicDiseases?: string | null;
     medicalHistory?: string | null;
     drugAllergies?: string | null;
@@ -110,7 +122,7 @@ export class ScannerService {
     // Awarded inside every "attended" transition below, in the same transaction.
     const individualPoints = event.individualPointsAwarded ?? 0;
 
-    const hasMedicalCondition = this.evaluateMedicalCondition(student);
+    const { flags: medicalFlags, hasMedicalCondition } = this.evaluateMedicalFlags(student);
 
     // Base info: safe to return in all contexts (no sensitive health data)
     const baseStudentInfo = {
@@ -129,8 +141,10 @@ export class ScannerService {
     // ever shipping the underlying records in the JSON response (DevTools-readable).
     const canViewMedicalDetail = actorRole === "super_admin" || actorRole === "admin";
 
-    // Signal-only view: what non-admin scanners receive at the gate.
-    const studentWithSignal = { ...baseStudentInfo, hasMedicalCondition };
+    // Signal-only view: what non-admin scanners receive at the gate — the overall
+    // flag PLUS which categories are flagged (medicalFlags), but never the
+    // underlying free-text content of those categories.
+    const studentWithSignal = { ...baseStudentInfo, hasMedicalCondition, medicalFlags };
 
     // Full info: only super_admin/admin sees the detail fields; everyone else falls
     // back to the signal-only view.
@@ -333,6 +347,17 @@ export class ScannerService {
               action: `Confirmed check-in for pre-registered event: ${event.title} (${sessionLabel})`,
               ipAddress,
             });
+            if (!canViewMedicalDetail && hasMedicalCondition) {
+              await AuditService.logActionInternal(tx, {
+                actorId,
+                targetId: student.id,
+                action: this.medicalSignalAuditAction({
+                  context: "registered confirm", studentName: student.name,
+                  eventTitle: event.title, flags: medicalFlags,
+                }),
+                ipAddress,
+              });
+            }
           }
           return rows;
         });
@@ -352,12 +377,18 @@ export class ScannerService {
       }
 
       // Scan only — staff sees medical alert before deciding to confirm. PDPA: record
-      // the medical-detail view (admin/super_admin only) since no check-in transaction
-      // logs it on this non-mutating path.
+      // the medical-detail view (admin/super_admin only), or the lower-resolution
+      // signal-flags view (every other scanning role) — no check-in transaction
+      // logs either on this non-mutating path.
       if (canViewMedicalDetail && hasMedicalCondition) {
         await this.logMedicalDetailView({
           actorId, targetId: student.id, studentName: student.name,
           eventTitle: event.title, ipAddress, context: "registered scan",
+        });
+      } else if (!canViewMedicalDetail && hasMedicalCondition) {
+        await this.logMedicalSignalView({
+          actorId, targetId: student.id, studentName: student.name,
+          eventTitle: event.title, ipAddress, context: "registered scan", flags: medicalFlags,
         });
       }
       return { status: "pending_confirmation", student: studentWithMedical };
@@ -409,6 +440,17 @@ export class ScannerService {
                 action: `Confirmed check-in for pre-registered event: ${event.title} (${sessionLabel})`,
                 ipAddress,
               });
+              if (!canViewMedicalDetail && hasMedicalCondition) {
+                await AuditService.logActionInternal(tx, {
+                  actorId,
+                  targetId: student.id,
+                  action: this.medicalSignalAuditAction({
+                    context: "once-mode confirm", studentName: student.name,
+                    eventTitle: event.title, flags: medicalFlags,
+                  }),
+                  ipAddress,
+                });
+              }
             }
             return rows;
           });
@@ -426,6 +468,11 @@ export class ScannerService {
           await this.logMedicalDetailView({
             actorId, targetId: student.id, studentName: student.name,
             eventTitle: event.title, ipAddress, context: "once-mode scan",
+          });
+        } else if (!canViewMedicalDetail && hasMedicalCondition) {
+          await this.logMedicalSignalView({
+            actorId, targetId: student.id, studentName: student.name,
+            eventTitle: event.title, ipAddress, context: "once-mode scan", flags: medicalFlags,
           });
         }
         return { status: "pending_confirmation", student: studentWithMedical };
@@ -528,6 +575,17 @@ export class ScannerService {
             action: `Recorded walk-in check-in for event: ${event.title} (${sessionLabel})`,
             ipAddress,
           });
+          if (!canViewMedicalDetail && hasMedicalCondition) {
+            await AuditService.logActionInternal(tx, {
+              actorId,
+              targetId: student.id,
+              action: this.medicalSignalAuditAction({
+                context: "walk-in confirm", studentName: student.name,
+                eventTitle: event.title, flags: medicalFlags,
+              }),
+              ipAddress,
+            });
+          }
         });
       } catch (e) {
         if (e instanceof QuotaFullError) {
@@ -554,12 +612,18 @@ export class ScannerService {
     }
 
     // Walk-in scan only — staff sees medical alert before deciding to confirm. PDPA:
-    // record the medical-detail view (admin/super_admin only); the non-mutating scan
-    // path has no check-in transaction to log it.
+    // record the medical-detail view (admin/super_admin only), or the signal-flags
+    // view (every other role); the non-mutating scan path has no check-in
+    // transaction to log it.
     if (canViewMedicalDetail && hasMedicalCondition) {
       await this.logMedicalDetailView({
         actorId, targetId: student.id, studentName: student.name,
         eventTitle: event.title, ipAddress, context: "walk-in scan",
+      });
+    } else if (!canViewMedicalDetail && hasMedicalCondition) {
+      await this.logMedicalSignalView({
+        actorId, targetId: student.id, studentName: student.name,
+        eventTitle: event.title, ipAddress, context: "walk-in scan", flags: medicalFlags,
       });
     }
     return { status: "pending_confirmation", isWalkIn: true, student: studentWithMedical };
@@ -750,6 +814,50 @@ export class ScannerService {
     }
   }
 
+  /**
+   * Builds the audit action text for a non-admin scanning role viewing a student's
+   * medicalFlags (which categories are flagged, never the free-text content) —
+   * lists field names only, never a category's underlying value.
+   */
+  private static medicalSignalAuditAction(params: {
+    context: string;
+    studentName: string;
+    eventTitle: string;
+    flags: NonNullable<ScanResult["student"]>["medicalFlags"];
+  }): string {
+    const flaggedFields = Object.entries(params.flags ?? {})
+      .filter(([, isFlagged]) => isFlagged)
+      .map(([field]) => field);
+    return `Viewed medical signal categories [${flaggedFields.join(", ")}] at scanner (${params.context}) for ${params.studentName} — event "${params.eventTitle}"`;
+  }
+
+  /**
+   * Best-effort audit of a non-admin scanning role (registration/organizer/smo/
+   * president) viewing a student's medicalFlags on a non-mutating scan — mirrors
+   * logMedicalDetailView but for the lower-resolution signal-only view. Swallows
+   * its own errors so a transient audit failure never blocks check-in at a live event.
+   */
+  private static async logMedicalSignalView(params: {
+    actorId: string;
+    targetId: string;
+    studentName: string;
+    eventTitle: string;
+    ipAddress: string;
+    context: string;
+    flags: NonNullable<ScanResult["student"]>["medicalFlags"];
+  }): Promise<void> {
+    try {
+      await AuditService.logAction({
+        actorId: params.actorId,
+        targetId: params.targetId,
+        action: this.medicalSignalAuditAction(params),
+        ipAddress: params.ipAddress,
+      });
+    } catch (e) {
+      console.error("Failed to audit scanner medical-signal view:", e);
+    }
+  }
+
   // facultyScope: a null-faculty scope must be rejected by the caller BEFORE
   // reaching here (mirrors every other faculty-scoped route) — this only
   // handles the global-vs-one-faculty cases.
@@ -783,7 +891,16 @@ export class ScannerService {
     });
   }
 
-  private static evaluateMedicalCondition(student: ResolvedStudent): boolean {
+  /**
+   * Reduces a student's raw medical fields to a PDPA-safe signal: per-category
+   * booleans (which fields are flagged) plus the overall hasMedicalCondition —
+   * never the free-text content itself. Callers may send `flags` to ANY scanning
+   * role; only the raw string fields elsewhere in this file are admin-gated.
+   */
+  private static evaluateMedicalFlags(student: ResolvedStudent): {
+    flags: NonNullable<ScanResult["student"]>["medicalFlags"];
+    hasMedicalCondition: boolean;
+  } {
     const checkMedical = (val?: string | null) => {
       if (!val) return false;
       const clean = val.trim().toLowerCase();
@@ -795,14 +912,17 @@ export class ScannerService {
       return !negativeValues.includes(clean);
     };
 
-    return !!(
-      student.faintingHistory ||
-      checkMedical(student.chronicDiseases) ||
-      checkMedical(student.medicalHistory) ||
-      checkMedical(student.drugAllergies) ||
-      checkMedical(student.foodAllergies) ||
-      checkMedical(student.dietaryRestrictions) ||
-      checkMedical(student.emergencyMedication)
-    );
+    const flags = {
+      chronicDiseases: checkMedical(student.chronicDiseases),
+      medicalHistory: checkMedical(student.medicalHistory),
+      drugAllergies: checkMedical(student.drugAllergies),
+      foodAllergies: checkMedical(student.foodAllergies),
+      dietaryRestrictions: checkMedical(student.dietaryRestrictions),
+      faintingHistory: !!student.faintingHistory,
+      emergencyMedication: checkMedical(student.emergencyMedication),
+    };
+
+    const hasMedicalCondition = Object.values(flags).some(Boolean);
+    return { flags, hasMedicalCondition };
   }
 }
