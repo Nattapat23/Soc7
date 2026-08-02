@@ -59,6 +59,11 @@ function activeCamtSyncConfig(): { baseUrl: string; secret: string } | null {
   return { baseUrl: baseUrl.replace(/\/+$/, ""), secret };
 }
 
+// Both callers below run inline on the scan route (maxDuration = 20s) — a
+// hung ActiveCAMT deploy must not be able to stall a live check-in for the
+// route's whole budget.
+const OUTBOUND_TIMEOUT_MS = 8000;
+
 async function postSync(path: string, body: unknown): Promise<void> {
   const config = activeCamtSyncConfig();
   if (!config) {
@@ -75,6 +80,7 @@ async function postSync(path: string, body: unknown): Promise<void> {
         Authorization: `Bearer ${config.secret}`,
       },
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
@@ -111,7 +117,10 @@ export async function fetchActiveCamtProfileByEmail(
   try {
     const res = await fetch(
       `${config.baseUrl}/api/integrations/songsue/profile?email=${encodeURIComponent(email)}`,
-      { headers: { Authorization: `Bearer ${config.secret}` } }
+      {
+        headers: { Authorization: `Bearer ${config.secret}` },
+        signal: AbortSignal.timeout(OUTBOUND_TIMEOUT_MS),
+      }
     );
     if (res.status === 404) return null;
     if (!res.ok) {
