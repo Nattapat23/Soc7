@@ -10,10 +10,12 @@ import { normalizeFaculty } from "@/lib/faculties";
 // integration source doesn't have to hunt down every string literal.
 export const ACTIVECAMT_SOURCE = "activecamt";
 
-// Actor id recorded on audit rows written by this service. Deliberately not a
-// real users.id (audit_logs.actorId has no FK — see schema.ts) since there is
-// no staff session behind these service-to-service calls.
-const SYNC_ACTOR_ID = "system:activecamt-sync";
+// Actor id recorded on audit rows written by this service (and by other
+// service-to-service ActiveCAMT sync routes, e.g. the profile-sync endpoint —
+// see src/app/api/integrations/activecamt/profile/route.ts). Deliberately not
+// a real users.id (audit_logs.actorId has no FK — see schema.ts) since there
+// is no staff session behind these calls.
+export const SYNC_ACTOR_ID = "system:activecamt-sync";
 
 type DBTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
