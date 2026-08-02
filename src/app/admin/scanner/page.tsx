@@ -263,11 +263,16 @@ export default function QRScannerPage() {
       .then((d) => {
         if (isMountedRef.current) {
           if (Array.isArray(d)) {
-            // Mirrored events (ActiveCAMT → Songsue, see ActiveCamtSyncService) are
-            // one-directional — scanning here would create a check-in ActiveCAMT
-            // never sees, and a later ActiveCAMT scan sync would silently overwrite
-            // it. ActiveCAMT's own scanner is the only valid place to check in.
-            const scannable = d.filter((e: Event) => !e.externalSource);
+            // Mirrored events (ActiveCAMT → Songsue, see ActiveCamtSyncService)
+            // ARE scannable here too — a confirmed check-in is synced back to
+            // ActiveCAMT (ScannerService.syncAttendedToActiveCamt) via an
+            // idempotent onConflictDoUpdate keyed on (session, student), so a
+            // student who was scanned on one app and later shows up to the
+            // other's scanner just re-confirms the same row rather than being
+            // silently overwritten. Registration also syncs both ways, so a
+            // student who registered on ActiveCAMT already has a matching
+            // "registered" row here to confirm against.
+            const scannable: Event[] = d;
             setEvents(scannable);
             if (scannable.length > 0) {
               // Default to whichever event is live right now, if any — falls back to

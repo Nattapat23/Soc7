@@ -434,7 +434,11 @@ export class ActiveCamtSyncService {
   // medical/emergency fields now (product decision: extend the same "trust
   // ActiveCAMT's own consent" tradeoff account-creation already uses to this
   // backfill path too), each write audited the same way creation's is.
-  private static async upsertSyncedUser(
+  // Not private: also called directly by UsersService.resolveStudentByToken
+  // when a cross-app QR scan (see qr-token.ts) resolves to an email with no
+  // local account yet — reuses this exact upsert/collision-handling/audit
+  // logic instead of duplicating it for that path.
+  static async upsertSyncedUser(
     tx: DBTransaction,
     payload: SyncExternalRegistrationUser,
     ipAddress: string,

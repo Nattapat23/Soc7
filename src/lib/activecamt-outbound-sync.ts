@@ -92,3 +92,38 @@ async function postSync(path: string, body: unknown): Promise<void> {
 export async function syncAttendedToActiveCamt(payload: ActiveCamtCheckinSyncPayload): Promise<void> {
   await postSync("/api/integrations/songsue/checkin", payload);
 }
+
+// Called by UsersService.resolveStudentByToken when songsue's OWN scanner
+// resolves a cross-app QR (a student who generated their QR on ActiveCAMT but
+// is being scanned on songsue — see qr-token.ts's verifyCrossAppQrToken) to an
+// email with no local songsue account yet. Pulls that student's profile from
+// ActiveCAMT so songsue can auto-create a minimal account and complete the
+// check-in — see ActiveCamtSyncService.upsertSyncedUser for the write side and
+// its PDPA doc comment. Returns null (never throws) if ActiveCAMT is
+// unreachable, doesn't know this email either, or sync isn't configured — the
+// caller falls through to "not found" rather than the scan erroring out.
+export async function fetchActiveCamtProfileByEmail(
+  email: string
+): Promise<ActiveCamtCheckinSyncPayload["user"] | null> {
+  const config = activeCamtSyncConfig();
+  if (!config) return null;
+
+  try {
+    const res = await fetch(
+      `${config.baseUrl}/api/integrations/songsue/profile?email=${encodeURIComponent(email)}`,
+      { headers: { Authorization: `Bearer ${config.secret}` } }
+    );
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      captureException(new Error(`ActiveCAMT profile fetch failed: ${res.status} ${text}`), {
+        activeCamtProfileFetch: true,
+      });
+      return null;
+    }
+    return await res.json();
+  } catch (error) {
+    captureException(error, { activeCamtProfileFetch: true });
+    return null;
+  }
+}

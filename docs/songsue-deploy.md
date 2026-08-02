@@ -115,6 +115,15 @@ filesystem. Both env vars must be set before any upload flow is exercised.
     dedicated shared secret, not `AUTH_SECRET`/`CRON_SECRET`. ActiveCAMT also
     needs `SONGSUE_SYNC_URL` set to this songsue deployment's base URL (see
     `docker-stack.yml`/`docker-compose.yml` in the ActiveCAMT repo).
+  - `ACTIVECAMT_SYNC_URL` — the REVERSE direction: this songsue deployment's
+    own base URL for ActiveCAMT (e.g. `https://activecamt.camt.cmu.ac.th`).
+    Without it, `src/lib/activecamt-outbound-sync.ts` silently no-ops on every
+    scan (`activeCamtSyncConfig()` returns null, no error/log) — a songsue-side
+    check-in on an ActiveCAMT-mirrored event (`events.externalSource ===
+    'activecamt'`) will record locally but never reach ActiveCAMT's own
+    attendance table, which reads as "attendance count isn't linked" with no
+    visible cause. Reuses the same `ACTIVECAMT_SYNC_SECRET` value above (it
+    authorizes both directions) — do not add a second secret.
 - `vercel.json` already declares `regions: ["sin1"]` and both cron schedules
   (`award-points` daily, `gc-form-files` daily) — nothing to configure in the
   dashboard's Cron Jobs UI beyond setting `CRON_SECRET` above.
