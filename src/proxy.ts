@@ -37,11 +37,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith("/smocamt-logo.png") ||
     pathname.startsWith("/smocamt-logo-icon.png") ||
     pathname.startsWith("/icon.svg") ||
-    pathname.startsWith("/flag_house") ||
-    pathname.startsWith("/songsue-banner.webp") ||
-    pathname.startsWith("/songsue-wizards.webp") ||
-    pathname.startsWith("/songsue-wizards-v2.webp") ||
-    pathname.startsWith("/songsue-gate.webp");
+    pathname.startsWith("/flag_house");
 
   if (isAlwaysPublicPath) {
     return NextResponse.next();
@@ -54,7 +50,8 @@ export async function proxy(req: NextRequest) {
   // consulted for these two paths, so nothing else in this file mattered for
   // them). Post-launch this restores the exact original guest-browsing
   // behavior.
-  const isGuestDashboardPath = pathname === "/dashboard" || pathname === "/dashboard/id";
+  // Only the events list is public; the digital ID (QR) needs an account.
+  const isGuestDashboardPath = pathname === "/dashboard";
   if (isGuestDashboardPath && isRegistrationOpen()) {
     return NextResponse.next();
   }
@@ -81,9 +78,7 @@ export async function proxy(req: NextRequest) {
   // users.previewAccess, redeemed via /preview) and admin-capable staff (the
   // same set /admin uses below) may reach ANY signed-in page, including
   // /onboarding — everyone else who signs in via /login lands back on the
-  // locked landing page instead. Shares its date with SongsueLanding.tsx's
-  // countdown via src/lib/registration-window.ts so the cosmetic lock and the
-  // real one can't drift apart.
+  // sign-in page instead (date: src/lib/registration-window.ts).
   //
   // Narrow carve-out: a brand-new user arriving via /preview?token=X doesn't
   // have previewAccess yet — that's only granted by POST /api/preview/activate,
@@ -97,7 +92,9 @@ export async function proxy(req: NextRequest) {
   const isPreviewOnboarding = pathname === "/onboarding" && !!returnTo && returnTo.startsWith("/preview");
   const isPrelaunchExempt = !!user.previewAccess || canEnterAdminAny(roles, user.hasStaffPosition) || isPreviewOnboarding;
   if (!isRegistrationOpen() && !isPrelaunchExempt) {
-    return NextResponse.redirect(new URL("/", req.url));
+    // "/" now just redirects to /dashboard, so send pre-launch users to /login
+    // (which renders the sign-in card for them) to avoid a redirect loop.
+    return NextResponse.redirect(new URL("/login", req.url));
   }
 
   // profileCompleted no longer forces /onboarding here AT ALL — every
@@ -161,11 +158,10 @@ export const config = {
   // Supabase-backed deploys serve these from a cross-origin URL the proxy never
   // sees, so this only affects the self-hosted (local-disk) deploy.
   //
-  // `flag_house`, `bgVideo`, `songsue-banner.webp`, and `songsue-logo.png` are
-  // excluded for the same reason — the Two Media In Arts landing page (and
-  // the nav bar's brand logo, visible pre-sign-in on /login) render before
-  // sign-in. `icon.png` is the App Router favicon (replaced the old
+  // `flag_house` and `songsue-logo.png` are excluded for the same reason —
+  // house flags and the nav bar's brand logo render for signed-out guests on
+  // /dashboard and /login. `icon.png` is the App Router favicon (replaced the old
   // `icon.svg`) and must stay public so the browser tab icon loads for
   // signed-out visitors.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|smocamt-logo.png|smocamt-logo-icon.png|icon.png|songsue-logo.png|uploads|flag_house|bgVideo|songsue-banner.webp).*)"],
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|smocamt-logo.png|smocamt-logo-icon.png|icon.png|songsue-logo.png|uploads|flag_house).*)"],
 };

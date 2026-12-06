@@ -1,6 +1,6 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { SongsueLanding } from "@/components/home/SongsueLanding";
+import { LoginCard } from "./LoginCard";
 import { canEnterAdminAny, effectiveRoles } from "@/lib/admin-access";
 import { isRegistrationOpen } from "@/lib/registration-window";
 
@@ -42,5 +42,5 @@ export default async function LoginPage({
   // friendly, actionable banner instead of silently showing the landing page.
   const { error } = await searchParams;
 
-  return <SongsueLanding variant="login" authError={error ?? null} />;
+  return <LoginCard authError={error ?? null} />;
 }

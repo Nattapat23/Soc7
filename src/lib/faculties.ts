@@ -69,7 +69,7 @@ export const majorsForFaculty = (faculty: unknown): string[] =>
 // Each faculty's own themed house — ONE name shared across all 4 of its colour
 // variants (colour is a per-student visual/balancing attribute, not part of the
 // name). Matches the lore + 3D flags already built for the landing page, see
-// src/components/home/houses-data.ts.
+// public/flag_house.
 export const FACULTY_HOUSE_NAMES: Record<FacultyId, string> = {
   CAMT: "Ashkayn",
   MASSCOM: "MASSFENRIR",
@@ -81,7 +81,7 @@ export const facultyHouseName = (faculty: unknown): string =>
   FACULTY_HOUSE_NAMES[normalizeFaculty(faculty)];
 
 // The animated 3D flag (.glb, public/flag_house/) for each faculty's house —
-// same assets already used on the landing page, see src/components/home/houses-data.ts.
+// assets in public/flag_house.
 export const FACULTY_FLAG_SRC: Record<FacultyId, string> = {
   CAMT: "/flag_house/camt_flag.glb",
   MASSCOM: "/flag_house/Masscom_flag.glb",
