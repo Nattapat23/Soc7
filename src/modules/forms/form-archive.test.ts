@@ -9,7 +9,7 @@ vi.mock("@/auth", () => ({ auth: async () => mockSession }));
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { archiveForms, loadFormRecord } from "@/modules/forms/form-archive.service";
+import { archiveForms, eraseUserFromFormArchives, loadFormRecord } from "@/modules/forms/form-archive.service";
 
 const { users, events, forms, formSubmissions, formArchives } = schema;
 
@@ -177,5 +177,25 @@ describe("form archive API", () => {
     const { GET } = await import("@/app/api/admin/form-archive/export/route");
     const res = await GET(new Request(`http://localhost/api/admin/form-archive/export?kind=archived&id=${arc.id}`));
     expect(res.status).toBe(404);
+  });
+});
+
+describe("eraseUserFromFormArchives (PDPA)", () => {
+  it("removes only that user's archived submissions and fixes the count", async () => {
+    await db.insert(users).values({ id: "student-2", name: "Other", email: "other@cmu.ac.th" });
+    const { ev, form } = await seedEventWithForm("Erasure", -86_400_000);
+    await db.insert(formSubmissions).values({ formId: form.id, studentId: "student-2", answers: { q1: "keep me" } });
+    await db.transaction((tx) => archiveForms(tx, { eventId: ev.id, reason: "event_deleted", actorId: ADMIN_ID }));
+
+    const touched = await db.transaction((tx) => eraseUserFromFormArchives(tx, STUDENT_ID));
+    expect(touched).toBeGreaterThan(0);
+
+    const all = await db.select().from(formArchives);
+    for (const arc of all) {
+      expect(arc.submissions.some((s) => s.userId === STUDENT_ID)).toBe(false);
+      expect(arc.submissionCount).toBe(arc.submissions.length);
+    }
+    const [arc] = await db.select().from(formArchives).where(eq(formArchives.originalFormId, form.id));
+    expect(arc.submissions.map((s) => s.userId)).toEqual(["student-2"]);
   });
 });

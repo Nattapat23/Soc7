@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuditService, getClientIp } from "@/modules/audit/audit.service";
+import { eraseUserFromFormArchives } from "@/modules/forms/form-archive.service";
 import { ClubsService } from "@/modules/clubs/clubs.service";
 import { POSITION_IDS } from "@/lib/positions";
 import { effectiveRoles } from "@/lib/admin-access";
@@ -307,6 +308,10 @@ export async function DELETE(
       await tx.delete(attendance).where(eq(attendance.studentId, userId));
       // Preserve other students' attendance that this user scanned in.
       await tx.update(attendance).set({ scannedBy: null }).where(eq(attendance.scannedBy, userId));
+
+      // Their live form_submissions cascade with the user row; erase their copies
+      // in form_archives too, or deleted-event snapshots would keep their PII.
+      await eraseUserFromFormArchives(tx, userId);
 
       await tx.delete(users).where(eq(users.id, userId));
 

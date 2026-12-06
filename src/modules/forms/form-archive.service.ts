@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { events, formArchives, forms, type ArchivedFormSubmission } from "@/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 
 type DBTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -173,4 +173,32 @@ export async function loadFormRecord(kind: "live" | "archived", id: string): Pro
       submittedAt: s.submittedAt ? s.submittedAt.toISOString() : null,
     })),
   };
+}
+
+/**
+ * PDPA erasure: removes every archived submission belonging to `userId` from
+ * form_archives, mirroring how their live form_submissions rows cascade away
+ * when the account is deleted. Call it in the SAME transaction as the user
+ * delete. Their archived file answers become unreferenced and are swept by
+ * the form-file GC (form-file-gc.ts).
+ *
+ * Returns the number of archive rows touched.
+ */
+export async function eraseUserFromFormArchives(tx: DBTransaction, userId: string): Promise<number> {
+  const touched = await tx.execute<{ id: string }>(sql`
+    UPDATE ${formArchives}
+    SET
+      submissions = COALESCE(
+        (SELECT jsonb_agg(e) FROM jsonb_array_elements(${formArchives.submissions}) e WHERE e->>'userId' IS DISTINCT FROM ${userId}),
+        '[]'::jsonb
+      ),
+      submission_count = (
+        SELECT count(*)::int FROM jsonb_array_elements(${formArchives.submissions}) e WHERE e->>'userId' IS DISTINCT FROM ${userId}
+      )
+    WHERE ${formArchives.submissions} @> jsonb_build_array(jsonb_build_object('userId', ${userId}::text))
+    RETURNING id
+  `);
+  // postgres-js returns an array of rows; PGlite (dev/tests) returns { rows }.
+  const rows = Array.isArray(touched) ? touched : (touched as { rows?: unknown[] }).rows ?? [];
+  return rows.length;
 }
