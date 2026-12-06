@@ -11,37 +11,7 @@
 // lowercase — getStaffBypassNickname() lowercases the incoming email before
 // looking it up.
 const STAFF_BYPASS: Record<string, string> = {
-  "pailin358812@gmail.com": "ใบเตย",
-  "apisaraarunwong@gmail.com": "ดับบลิว",
-  "pornpattra.d@gmail.com": "พี่แอนท์",
-  "kamolluk.s@camt.info": "บีม",
-  "chalisa.s@camt.info": "เหนือ",
-  "yonlada.r@camt.info": "แป้ง",
-  "pranitnan@camt.info": "นุชชี่",
-  "paweena.y@camt.info": "อุ๋ย",
-  "settheekk@gmail.com": "อ.ต้นข้าว",
-  "kamchai.s1@gmail.com": "เฮง",
-  "hrkfan321@gmail.com": "ไทเกอร์",
-  "tanasan.te@gmail.com": "แบงค์",
-  "meendub@gmail.com": "มีนดุ้บ",
-  "sornkamon_int@camt.info": "เนิส",
-  "nammon.p@camt.info": "น้ำมนต์",
-  "natthakritta@camt.info": "แอมมี่",
-  "piyaporn.n@camt.info": "JJ",
-  "konlawat.k@camt.info": "อ.จูน",
-  "daydedaaa@gmail.com": "ดีเดย์",
-  "sumitra.kwan@gmail.com": "พี่ขวัญ",
-  "pattaradanai.p@camt.info": "ท๊อฟฟี่",
-  "nattawut.w@camt.info": "เบส",
-  "jirawit.y@gmail.com": "อ.แอมป์",
-  "noppon.w@camt.info": "อ.เอม",
-  "nat.t@camt.info": "ต่อ",
-  "pattarapansurina42@gmail.com": "มายกี้",
-  "apiradee.r@camt.info": "พี่ต้อม",
-  "thanutphorn.ch@camt.info": "พี่แยม",
-  "witchayaphon.w@camt.info": "พี่ป่าน",
-  "sukwan24.56@gmail.com": "พี่สุขวัญ",
-  "chonthicha.ro@gmail.com": "พี่วันใหม่",
+  // e.g. "someone@example.com": "nickname",
 };
 
 /**

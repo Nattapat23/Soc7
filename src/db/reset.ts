@@ -54,7 +54,11 @@ async function reset() {
     }
 
     // 3. Create Admin User
-    const adminEmail = "smocamt.official@gmail.com";
+    // First address in SUPER_ADMIN_EMAILS (same env var src/auth.ts uses).
+    const adminEmail = (process.env.SUPER_ADMIN_EMAILS ?? "").split(",")[0]?.trim().toLowerCase();
+    if (!adminEmail) {
+      throw new Error("Set SUPER_ADMIN_EMAILS in .env before running db:reset.");
+    }
     console.log(`  👤 Setting up admin: ${adminEmail}`);
     
     await db.insert(users).values({

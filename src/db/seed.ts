@@ -23,10 +23,13 @@ const HOUSES = ALL_HOUSE_ROWS.map(({ id, faculty, color }) => ({
   colorGroup: color.id,
 }));
 
-const SUPER_ADMINS = [
-  { email: "smocamt.official@gmail.com", name: "SMO CAMT Official" },
-  { email: "daydedaa@gmail.com", name: "Daydedaa Admin" },
-];
+// Super admins come from SUPER_ADMIN_EMAILS (comma-separated) — the same env var
+// src/auth.ts uses to auto-promote on sign-in. Never hardcode addresses here.
+const SUPER_ADMINS = (process.env.SUPER_ADMIN_EMAILS ?? "")
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean)
+  .map((email) => ({ email, name: "Super Admin" }));
 
 async function seed() {
   assertDestructiveAllowed("db:seed (writes houses + super admins)");

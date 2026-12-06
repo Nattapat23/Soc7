@@ -6,7 +6,12 @@ import { assertDestructiveAllowed } from "./guard";
 
 async function promoteAdmin() {
   assertDestructiveAllowed("promote-admin (grants admin role)");
-  const email = "smocamt.official@gmail.com";
+  // Usage: npx tsx --env-file=.env src/db/promote-admin.ts someone@example.com
+  const email = process.argv[2]?.trim().toLowerCase();
+  if (!email) {
+    console.error("Usage: tsx src/db/promote-admin.ts <email>");
+    process.exit(1);
+  }
   console.log(`Promoting ${email} to admin...`);
 
   const result = await db.update(users)
