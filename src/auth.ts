@@ -49,6 +49,10 @@ const AUDITED_SIGNIN_ROLES = ["super_admin", "admin", "registration", "organizer
 // where token mutations are silently discarded, so it re-queried the DB on EVERY
 // request after the first 5 min — a big standing load with hundreds of pollers.)
 const DB_REFRESH_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
+// While a profile is incomplete the token is re-read from the DB more often, but
+// not on EVERY request (that cost ~2 DB round trips per request for every new
+// account). Profile-save flows call useSession().update() for an immediate refresh.
+const INCOMPLETE_PROFILE_REFRESH_MS = 10 * 1000;
 
 function getPrimaryRole(roles: string[] | null | undefined, fallbackRole: string | null | undefined): string {
   const list = roles && Array.isArray(roles) && roles.length > 0 ? roles : (fallbackRole ? [fallbackRole] : ["student"]);
@@ -58,36 +62,38 @@ function getPrimaryRole(roles: string[] | null | undefined, fallbackRole: string
 
 /** Fetch all user fields needed for the session from DB */
 async function fetchUserDataFromDb(userId: string) {
-  const dbUser = await db.query.users.findFirst({
-    where: (users, { eq }) => eq(users.id, userId),
-    columns: {
-      name: true,
-      image: true,
-      role: true,
-      roles: true,
-      email: true,
-      profileCompleted: true,
-      previewAccess: true,
-      houseId: true,
-      faculty: true,
-      imageTransform: true,
-      qrToken: true,
-      studentId: true,
-      majorPosition: true,
-      smoPosition: true,
-      anusmoPosition: true,
-    },
-  });
+  // Both lookups are independent — run them in one round trip, not two.
+  const [dbUser, clubPositionRow] = await Promise.all([
+    db.query.users.findFirst({
+      where: (users, { eq }) => eq(users.id, userId),
+      columns: {
+        name: true,
+        image: true,
+        role: true,
+        roles: true,
+        email: true,
+        profileCompleted: true,
+        previewAccess: true,
+        houseId: true,
+        faculty: true,
+        imageTransform: true,
+        qrToken: true,
+        studentId: true,
+        majorPosition: true,
+        smoPosition: true,
+        anusmoPosition: true,
+      },
+    }),
+    // Precomputed here (rather than at every canEnterAdminAny call site) so the
+    // edge proxy — which only ever reads the session, never queries the DB
+    // directly — can gate confined /admin entry for a plain club staff-title
+    // holder without a round trip. See src/lib/admin-access.ts.
+    db.query.clubMembers.findFirst({
+      where: and(eq(clubMembers.userId, userId), isNotNull(clubMembers.position)),
+      columns: { id: true },
+    }),
+  ]);
   if (!dbUser) return null;
-
-  // Precomputed here (rather than at every canEnterAdminAny call site) so the
-  // edge proxy — which only ever reads the session, never queries the DB
-  // directly — can gate confined /admin entry for a plain club staff-title
-  // holder without a round trip. See src/lib/admin-access.ts.
-  const clubPositionRow = await db.query.clubMembers.findFirst({
-    where: and(eq(clubMembers.userId, userId), isNotNull(clubMembers.position)),
-    columns: { id: true },
-  });
 
   return { ...dbUser, hasClubPosition: !!clubPositionRow };
 }
@@ -368,6 +374,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       // assigned house/role and persists them. Self-limiting: once the flag flips
       // true this path stops firing and we fall back to the periodic refresh below.
       const profileIncomplete = !token.profileCompleted;
+      const incompleteDue = profileIncomplete &&
+        Date.now() - ((token.lastDbRefresh as number) || 0) > INCOMPLETE_PROFILE_REFRESH_MS;
 
       // Periodic refresh: re-hydrate from DB at most once per interval to pick up
       // role/profile/house changes made elsewhere. The new lastDbRefresh persists
@@ -375,7 +383,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       const lastRefresh = (token.lastDbRefresh as number) || 0;
       const periodicDue = Date.now() - lastRefresh > DB_REFRESH_INTERVAL_MS;
 
-      if (userId && (profileIncomplete || periodicDue)) {
+      if (userId && (incompleteDue || periodicDue)) {
         const dbUser = await fetchUserDataFromDb(userId);
         if (dbUser) {
           if (isBypass) {

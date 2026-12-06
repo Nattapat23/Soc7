@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSession } from "next-auth/react";
 import { AlertTriangle, X } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { facultyFromStudentId } from "@/lib/faculties";
@@ -32,6 +33,7 @@ export function QuickProfileModal({
   onComplete: () => void;
 }) {
   const { t, lang } = useLanguage();
+  const { update: refreshSession } = useSession();
   const isTh = lang === "th";
 
   const [loading, setLoading] = useState(true);
@@ -148,6 +150,8 @@ export function QuickProfileModal({
         }),
       });
       if (res.ok) {
+        // Pick up profileCompleted=true in the session now (see auth.ts jwt).
+        await refreshSession().catch(() => {});
         onComplete();
       } else {
         const d = await res.json().catch(() => ({}));

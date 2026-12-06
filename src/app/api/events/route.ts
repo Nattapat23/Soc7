@@ -45,9 +45,28 @@ export async function GET() {
     const session = await auth();
 
 
-    const rawEvents = await db.query.events.findMany({
-      orderBy: (events, { asc }) => [asc(events.startTime)],
-    });
+    // Every lookup below that doesn't depend on another runs in ONE round trip
+    // (the DB is a network hop away; sequential awaits added up to >1s).
+    const userId = session?.user?.id;
+    const [rawEvents, seatCounts, me, clubIds, userAttendances] = await Promise.all([
+      db.query.events.findMany({
+        orderBy: (events, { asc }) => [asc(events.startTime)],
+      }),
+      getSeatCounts(),
+      userId
+        ? db.query.users.findFirst({
+            where: eq(users.id, userId),
+            columns: { major: true, faculty: true },
+          })
+        : Promise.resolve(undefined),
+      userId ? ClubsService.getMemberClubIds(userId) : Promise.resolve([] as string[]),
+      userId
+        ? db.query.attendance.findMany({
+            where: eq(attendance.studentId, userId),
+            columns: { eventId: true, checkInTime: true, status: true },
+          })
+        : Promise.resolve([]),
+    ]);
     // Strip internal president-ownership/review-state metadata before it
     // ever reaches a student/guest response — ownerClubIds/ownerMajors
     // identify which club_president/major_president manages an event (see
@@ -69,7 +88,6 @@ export async function GET() {
     // Registered seat counts per event (see getSeatCounts) — one cached grouped
     // query, reused by both the guest and authenticated branches so the dashboard
     // can show "X / quota".
-    const seatCounts = await getSeatCounts();
     const seatCountMap = new Map(seatCounts.map((c) => [c.eventId, Number(c.value)]));
 
     if (!session?.user) {
@@ -89,10 +107,6 @@ export async function GET() {
 
     // Major/faculty used for major- and faculty-based access control (not on
     // the session token).
-    const me = await db.query.users.findFirst({
-      where: eq(users.id, session.user.id!),
-      columns: { major: true, faculty: true },
-    });
 
     // Faculty scoping (see src/lib/faculty-scope.ts): a non-super_admin
     // student/staff viewer only sees events in their own faculty — this is
@@ -102,7 +116,6 @@ export async function GET() {
     const facultyScope = resolveFacultyViewScope(userRoles, me?.faculty);
 
     // Club memberships (any role) — powers the allowedClubs eligibility check below.
-    const clubIds = await ClubsService.getMemberClubIds(session.user.id!);
 
     // Single shared visibility predicate (also used by the calendar + .ics feed).
     const viewer = buildViewer({
@@ -118,11 +131,7 @@ export async function GET() {
     // manually check in (or walk in) a student to a restricted event via the
     // scanner — which bypasses every eligibility rule below — so the dashboard
     // has to honour that same bypass or the check-in silently vanishes here.
-    const userId = session.user.id!;
-    const userAttendances = await db.query.attendance.findMany({
-      where: eq(attendance.studentId, userId),
-      columns: { eventId: true, checkInTime: true, status: true },
-    });
+    const viewerId = session.user.id!;
 
     const attendanceMap = new Map(userAttendances.map((a) => [a.eventId, a.status]));
 
@@ -157,7 +166,7 @@ export async function GET() {
     const preSubs = preFormIds.length
       ? await db.query.formSubmissions.findMany({
           where: and(
-            eq(formSubmissions.studentId, userId),
+            eq(formSubmissions.studentId, viewerId),
             inArray(formSubmissions.formId, preFormIds)
           ),
           columns: { formId: true },
