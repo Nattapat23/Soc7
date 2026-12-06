@@ -1,8 +1,7 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import Link from "next/link";
-import { AlertTriangle, ArrowLeft } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 
 function GoogleIcon() {
@@ -78,13 +77,6 @@ export function LoginCard({ authError }: { authError: string | null }) {
           {t.signInBtn}
         </button>
 
-        <Link
-          href="/dashboard"
-          className="flex items-center justify-center gap-2"
-          style={{ fontSize: 13, color: "var(--text-muted)" }}
-        >
-          <ArrowLeft size={14} /> {t.backToEvents}
-        </Link>
       </div>
     </main>
   );

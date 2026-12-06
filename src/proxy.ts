@@ -43,18 +43,8 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // "/dashboard" and "/dashboard/id" are public FOR GUEST BROWSING (no
-  // sign-in required) — but only once registration has actually opened. Before
-  // that date these must NOT shortcut past the auth/pre-launch gate below like
-  // they used to (that was the bug: a general user's session was never even
-  // consulted for these two paths, so nothing else in this file mattered for
-  // them). Post-launch this restores the exact original guest-browsing
-  // behavior.
-  // Only the events list is public; the digital ID (QR) needs an account.
-  const isGuestDashboardPath = pathname === "/dashboard";
-  if (isGuestDashboardPath && isRegistrationOpen()) {
-    return NextResponse.next();
-  }
+  // No guest browsing: events are per-faculty, so a signed-out visitor has no
+  // faculty to show events for. Everything below requires a session.
 
   const session = await auth();
 
