@@ -139,10 +139,6 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL(SCANNER_HREF, req.url));
   }
 
-  // P2P Battle is open to every signed-in role (src/lib/battle-access.ts) — no
-  // redirect needed here. API routes under /api/battle are the real gate
-  // (this proxy never runs on /api/*).
-
   // Organizer cannot access students list. Gate on the role SET (like the rest of
   // this proxy) so it can't desync from ROLE_PRIORITY: redirect only when the user
   // is an organizer with no higher students-capable role. Restrictive-only; the

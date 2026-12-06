@@ -1,5 +1,4 @@
 import { checkAndAwardPastEventPoints, checkAndAwardClosedForms } from "@/lib/award-points";
-import { cleanupOldGameRooms } from "@/lib/games/stats-helper";
 import { NextResponse } from "next/server";
 import { createHash, timingSafeEqual } from "crypto";
 
@@ -27,10 +26,8 @@ export async function GET(req: Request) {
   try {
     await checkAndAwardPastEventPoints();
     await checkAndAwardClosedForms();
-    const cleanupResult = await cleanupOldGameRooms();
     return NextResponse.json({ 
       success: true, 
-      cleanup: cleanupResult,
       timestamp: new Date().toISOString() 
     });
   } catch (error) {

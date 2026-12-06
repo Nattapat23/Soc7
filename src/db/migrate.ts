@@ -965,59 +965,6 @@ async function migrate() {
   await sql`ALTER TABLE events ADD COLUMN IF NOT EXISTS owner_majors jsonb`;
   console.log("  ✅ events.owner_club_ids + owner_majors (nullable, no default)");
 
-  // 61. P2P Game Arena tables (game_rooms, webrtc_signals, game_stats) and indexes.
-  // Additive, idempotent, safe to run via CREATE TABLE IF NOT EXISTS.
-  await sql`
-    CREATE TABLE IF NOT EXISTS game_rooms (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      room_code text NOT NULL,
-      game_type text NOT NULL,
-      host_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      guest_id text REFERENCES users(id) ON DELETE CASCADE,
-      game_state jsonb NOT NULL,
-      current_turn integer NOT NULL DEFAULT 1,
-      status text NOT NULL DEFAULT 'waiting',
-      winner_id text REFERENCES users(id) ON DELETE SET NULL,
-      finish_reason text,
-      turn_deadline timestamptz,
-      expires_at timestamptz NOT NULL,
-      created_at timestamptz DEFAULT now() NOT NULL,
-      updated_at timestamptz DEFAULT now() NOT NULL
-    )
-  `;
-  await sql`CREATE INDEX IF NOT EXISTS idx_game_rooms_code ON game_rooms (room_code)`;
-  await sql`CREATE INDEX IF NOT EXISTS idx_game_rooms_status ON game_rooms (status)`;
-
-  await sql`
-    CREATE TABLE IF NOT EXISTS webrtc_signals (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      room_id uuid NOT NULL REFERENCES game_rooms(id) ON DELETE CASCADE,
-      role text NOT NULL,
-      sdp_offer text,
-      sdp_answer text,
-      ice_candidates jsonb DEFAULT '[]'::jsonb,
-      updated_at timestamptz DEFAULT now() NOT NULL
-    )
-  `;
-  await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_webrtc_signals_room_role ON webrtc_signals (room_id, role)`;
-
-  await sql`
-    CREATE TABLE IF NOT EXISTS game_stats (
-      id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
-      user_id text NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      game_type text NOT NULL,
-      wins integer NOT NULL DEFAULT 0,
-      losses integer NOT NULL DEFAULT 0,
-      draws integer NOT NULL DEFAULT 0,
-      win_streak integer NOT NULL DEFAULT 0,
-      best_streak integer NOT NULL DEFAULT 0,
-      total_games integer NOT NULL DEFAULT 0,
-      last_played_at timestamptz DEFAULT now() NOT NULL
-    )
-  `;
-  await sql`CREATE UNIQUE INDEX IF NOT EXISTS idx_game_stats_user_game ON game_stats (user_id, game_type)`;
-  console.log("  ✅ game_rooms, webrtc_signals, game_stats tables and indexes");
-
   // 62. Single-faculty (CAMT) → 4-faculty house model. The column + index DDL
   // (houses.faculty, houses.color_group, users.faculty + the two indexes) is
   // applied by drizzle's own migration history (drizzle/0020_four_faculty_houses.sql).
