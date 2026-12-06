@@ -603,6 +603,50 @@ export const formSubmissionsRelations = relations(formSubmissions, ({ one }) => 
 // convention as before, just partitioned by faculty. Body is plain text;
 // newlines render via white-space: pre-wrap on the dashboard. updatedBy has no
 // FK (like audit_logs) so editor deletion never rewrites it.
+// ============================================================================
+// FORM ARCHIVE
+// Snapshot of a form + every submission, taken just before the form is lost to
+// a delete (event deleted → forms/submissions cascade; or a single form deleted).
+// No FKs on purpose: the event/form/users it describes may no longer exist, so
+// identity fields are copied in as they were at archive time.
+// ============================================================================
+export type ArchivedFormSubmission = {
+  submissionId: string;
+  userId: string;
+  studentName: string | null;
+  studentId: string | null;
+  email: string | null;
+  nickname: string | null;
+  major: string | null;
+  phone: string | null;
+  contactChannels: string | null;
+  houseId: string | null;
+  answers: Record<string, unknown>;
+  submittedAt: string | null;
+};
+
+export const formArchives = pgTable("form_archives", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  originalFormId: uuid("original_form_id").notNull(),
+  eventId: uuid("event_id").notNull(),
+  eventTitle: text("event_title").notNull(),
+  eventFaculty: text("event_faculty"),
+  eventStartTime: timestamp("event_start_time", { withTimezone: true }),
+  eventEndTime: timestamp("event_end_time", { withTimezone: true }),
+  formType: text("form_type").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  questions: jsonb("questions").notNull(),
+  submissions: jsonb("submissions").$type<ArchivedFormSubmission[]>().notNull().default([]),
+  submissionCount: integer("submission_count").notNull().default(0),
+  reason: text("reason").notNull(), // 'event_deleted' | 'form_deleted'
+  archivedBy: text("archived_by"),
+  archivedAt: timestamp("archived_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => ([
+  index("idx_form_archives_archived_at").on(table.archivedAt),
+  index("idx_form_archives_event_id").on(table.eventId),
+]));
+
 export const announcements = pgTable("announcements", {
   id: uuid("id").defaultRandom().primaryKey(),
   body: text("body").notNull(),

@@ -1370,6 +1370,33 @@ async function migrate() {
   console.log("  ✅ events.faculty (per-faculty event scoping)");
 
   console.log("✅ Migration complete!");
+  // 91. form_archives — snapshot of forms + submissions taken before an event or
+  // form delete would cascade them away (see src/modules/forms/form-archive.service.ts).
+  // Additive + idempotent.
+  await sql`
+    CREATE TABLE IF NOT EXISTS form_archives (
+      id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+      original_form_id uuid NOT NULL,
+      event_id uuid NOT NULL,
+      event_title text NOT NULL,
+      event_faculty text,
+      event_start_time timestamptz,
+      event_end_time timestamptz,
+      form_type text NOT NULL,
+      title text NOT NULL,
+      description text,
+      questions jsonb NOT NULL,
+      submissions jsonb NOT NULL DEFAULT '[]'::jsonb,
+      submission_count integer NOT NULL DEFAULT 0,
+      reason text NOT NULL,
+      archived_by text,
+      archived_at timestamptz NOT NULL DEFAULT now()
+    )
+  `;
+  await sql`CREATE INDEX IF NOT EXISTS idx_form_archives_archived_at ON form_archives (archived_at)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_form_archives_event_id ON form_archives (event_id)`;
+  console.log("  ✅ form_archives table + indexes");
+
   await sql.end();
   process.exit(0);
 }

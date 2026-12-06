@@ -1,4 +1,5 @@
 import type { Session } from "next-auth";
+import { archiveForms } from "@/modules/forms/form-archive.service";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { forms, events } from "@/db/schema";
@@ -538,11 +539,21 @@ export async function DELETE(
       return NextResponse.json({ error: "Cannot delete a form that has already awarded points." }, { status: 400 });
     }
 
-    await db.delete(forms).where(and(eq(forms.id, formId), eq(forms.eventId, eventId)));
+    // Snapshot the form + its submissions into form_archives first, in the same
+    // transaction as the delete, so deleting a form never loses its answers.
+    await db.transaction(async (tx) => {
+      await archiveForms(tx, {
+        eventId,
+        formIds: [formId],
+        reason: "form_deleted",
+        actorId: session!.user!.id!,
+      });
+      await tx.delete(forms).where(and(eq(forms.id, formId), eq(forms.eventId, eventId)));
+    });
 
     await AuditService.logAction({
       actorId: session!.user!.id!,
-      action: `Deleted form "${existing.title}" (${formId}) from event ${eventId}`,
+      action: `Deleted form "${existing.title}" (${formId}) from event ${eventId} — archived with its submissions`,
       ipAddress: getClientIp(req),
     });
 

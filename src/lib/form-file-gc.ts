@@ -49,6 +49,16 @@ export async function sweepOrphanFormFiles(): Promise<FormFileGcResult> {
       if (typeof v === "string" && FILE_KEY_PATTERN.test(v)) referenced.add(v);
     }
   }
+  // Archived submissions (form_archives) keep their file answers alive too — a
+  // deleted event's form files must stay downloadable from the form archive.
+  const archives = await db.query.formArchives.findMany({ columns: { submissions: true } });
+  for (const arc of archives) {
+    for (const sub of arc.submissions ?? []) {
+      for (const v of Object.values(sub.answers || {})) {
+        if (typeof v === "string" && FILE_KEY_PATTERN.test(v)) referenced.add(v);
+      }
+    }
+  }
 
   // 2. Walk the bucket and delete only clearly-abandoned, app-minted, unreferenced
   //    objects older than the grace period.

@@ -1,4 +1,5 @@
 import { auth } from "@/auth";
+import { archiveForms } from "@/modules/forms/form-archive.service";
 import { db } from "@/db";
 import { events, eventSessions, attendance } from "@/db/schema";
 import { and, count, eq, inArray } from "drizzle-orm";
@@ -613,6 +614,14 @@ export async function DELETE(
         throw new Error("Event not found");
       }
 
+      // 0. Snapshot every form + submission into form_archives BEFORE the event
+      //    delete cascades them away — same transaction, so they commit together.
+      const archivedForms = await archiveForms(tx, {
+        eventId: id,
+        reason: "event_deleted",
+        actorId: session.user!.id!,
+      });
+
       // 1. Attendance
       const { attendance, scoreHistory } = await import("@/db/schema");
       await tx.delete(attendance).where(eq(attendance.eventId, id));
@@ -631,7 +640,7 @@ export async function DELETE(
       // 4. Log the deletion in audit trail (through the service to keep the chain intact)
       await AuditService.logActionInternal(tx, {
         actorId: session.user!.id!,
-        action: `Deleted Event: ${deleted.title} (${deleted.id})`,
+        action: `Deleted Event: ${deleted.title} (${deleted.id})${archivedForms > 0 ? ` — ${archivedForms} form(s) archived` : ""}`,
         ipAddress: getClientIp(req),
       });
     });

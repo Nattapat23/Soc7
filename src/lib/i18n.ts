@@ -382,6 +382,7 @@ export const translations = {
     previewAccessCheckboxHint: "Can register for any event before its public opening date/time, and skips role/major/club restrictions. Normally self-activated via the preview link (Settings) — uncheck to revoke immediately.",
     qrScanner: "QR Scanner",
     auditTrails: "Audit Trails",
+    formArchive: "Form Archive",
     // Audit Trails Page
     auditTrailsTitle: "Audit Trails",
     resetLogsBtn: "Reset All Logs",
@@ -1015,6 +1016,7 @@ export const translations = {
     previewAccessCheckboxHint: "สามารถลงทะเบียนกิจกรรมใดๆ ได้ก่อนวันและเวลาที่เปิดให้บริการต่อสาธารณชน และสามารถข้ามข้อจำกัดบทบาท/สาขาวิชา/ชมรมได้ โดยปกติจะเปิดใช้งานผ่านลิงก์ตัวอย่าง (การตั้งค่า) — ยกเลิกการเลือกเพื่อเพิกถอนทันที",
     qrScanner: "สแกนเนอร์ QR",
     auditTrails: "บันทึกการตรวจสอบ",
+    formArchive: "คลังฟอร์ม",
     // Audit Trails Page
     auditTrailsTitle: "บันทึกการตรวจสอบ",
     resetLogsBtn: "ล้างบันทึกทั้งหมด",
@@ -1648,6 +1650,7 @@ export const translations = {
     previewAccessCheckboxHint: "မည်သည့်ကိစ္စရပ်မျိုးအဘို့ မည်သည့်အခါမျိုး ပွင့်လင်းရန်မီ စာရင်းသွင်းနိုင်သည်။ အခန်းကဏ္ဍ/အဓိကလုပ်ငန်း/အသင်းအုပ်ကန့်သတ်မှုများကို လွှတ်ကျ နိုင်သည်။ ပုံမှန်အားဖြင့် ကြိုတင်ကြည့်ရှုလိုက်ဖက် (အပြင်ထည့်သွင်းချက်များ) မှတစ်ဆင့် အလိုအလျောက်ဖွင့်ပါ — ချက်ခြင်း ပယ်ဖျက်ရန် ရွေးချယ်မှုဖြုတ်ပါ။",
     qrScanner: "QR စကင်နာ",
     auditTrails: "စစ်ဆေးမှုမှတ်တမ်း",
+    formArchive: "ဖောင်မော်ကွန်းတိုက်",
     // Audit Trails Page
     auditTrailsTitle: "စစ်ဆေးမှုမှတ်တမ်းများ",
     resetLogsBtn: "မှတ်တမ်းအားလုံး ဖျက်ရန်",
@@ -2281,6 +2284,7 @@ export const translations = {
     previewAccessCheckboxHint: "可以在公开开放日期/时间之前为任何事件注册，并且可以跳过角色/专业/俱乐部限制。通常通过预览链接（设置）自行激活 — 取消勾选以立即撤销。",
     qrScanner: "二维码扫描",
     auditTrails: "审核日志",
+    formArchive: "表单档案",
     // Audit Trails Page
     auditTrailsTitle: "审核日志",
     resetLogsBtn: "重置所有日志",

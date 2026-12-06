@@ -14,6 +14,7 @@ import {
   User,
   MessageSquareWarning,
   KeyRound,
+  Archive,
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { isScannerOnlyAny, isGlobalRegistrationPosition } from "@/lib/admin-access";
@@ -47,6 +48,7 @@ const NAV_GROUPS = [
       { href: "/admin/announcement", key: "manageAnnouncement", icon: Megaphone },
     ] },
   { titleKey: "navGroupSystem", items: [
+      { href: "/admin/form-archive", key: "formArchive", icon: Archive },
       { href: "/admin/audit-logs", key: "auditTrails", icon: ShieldCheck },
       { href: "/admin/settings",   key: "manageSettings", icon: KeyRound },
     ] },
@@ -112,6 +114,7 @@ export function AdminNav({
     if (item.href === "/admin/clubs") return false;
     if (item.href === "/admin/appeals") return false;
     if (item.href === "/admin/audit-logs") return canSeeAudit;
+    if (item.href === "/admin/form-archive") return canSeeAudit; // super_admin/admin — matches FORM_ARCHIVE_ROLES
     if (item.href === "/admin/announcement") return canManage;
     if (item.href === "/admin/settings") return canManageSettings;
     return true; // dashboard, events, scanner — every full-admin role
