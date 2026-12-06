@@ -406,15 +406,9 @@ async function migrate() {
       updated_at timestamptz DEFAULT now()
     )
   `;
-  await sql`
-    INSERT INTO announcements (body, enabled)
-    SELECT
-      'ขณะนี้ Web Application ActiveCAMT อยู่ระหว่างการพัฒนาและทดสอบระบบเพื่อเพิ่มประสิทธิภาพในการใช้งานสูงสุด' || E'\n' ||
-      'หากท่านพบข้อผิดพลาดหรือมีข้อสงสัยประการใด สามารถแจ้งปัญหาหรือติดต่อเราได้ที่ IG: smocamt.official',
-      true
-    WHERE NOT EXISTS (SELECT 1 FROM announcements)
-  `;
-  console.log("  ✅ announcements table created and seeded");
+  // (The old ActiveCAMT placeholder announcement seed was removed: it predates
+  // announcements.faculty NOT NULL and broke db:migrate on a fresh database.)
+  console.log("  ✅ announcements table created");
 
   // 31. Shop / merch. Five tables: a singleton settings row (payment QR + info +
   // on/off), products (multi-poster + rich-text description + per-buyer limit),
@@ -1396,6 +1390,23 @@ async function migrate() {
   await sql`CREATE INDEX IF NOT EXISTS idx_form_archives_archived_at ON form_archives (archived_at)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_form_archives_event_id ON form_archives (event_id)`;
   console.log("  ✅ form_archives table + indexes");
+
+  // 92. Enable RLS on EVERY table in the public schema (idempotent; re-run picks up
+  // new tables). The app talks to Postgres directly as the table owner, which
+  // bypasses RLS, so this changes nothing for the app. What it does: with no
+  // policies, Supabase's Data API (anon / authenticated roles, publishable key)
+  // can read NOTHING — without this, every table here (student PII, medical
+  // data) would be readable with the public key.
+  await sql`
+    DO $$
+    DECLARE t record;
+    BEGIN
+      FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'public' LOOP
+        EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t.tablename);
+      END LOOP;
+    END $$
+  `;
+  console.log("  ✅ RLS enabled on all public tables (no policies → Data API sees nothing)");
 
   await sql.end();
   process.exit(0);
