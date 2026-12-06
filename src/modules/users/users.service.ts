@@ -1,9 +1,7 @@
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { and, eq, or, sql } from "drizzle-orm";
-import { verifyQrToken, verifyCrossAppQrToken, splitCombinedQrToken } from "@/lib/qr-token";
-import { fetchActiveCamtProfileByEmail } from "@/lib/activecamt-outbound-sync";
-import { ActiveCamtSyncService } from "@/modules/integrations/activecamt-sync.service";
+import { verifyQrToken } from "@/lib/qr-token";
 import { getStaffBypassNickname } from "@/lib/staff-bypass";
 import { HousesService, HOUSE_BALANCE_LOCK_KEY } from "@/modules/houses/houses.service";
 
@@ -11,47 +9,16 @@ export class UsersService {
   /**
    * Resolves a student profile from a QR scan token.
    * Accepts HMAC-signed 5-minute tokens (from the Digital ID page) or legacy
-   * static qrToken / user ID (used for manual check-in fallback). A token
-   * scanned by the "wrong" app (student generated it on ActiveCAMT, but is
-   * being scanned here on songsue) falls through to its cross-app companion
-   * (see qr-token.ts's splitCombinedQrToken/verifyCrossAppQrToken), resolving
-   * by email — auto-creating a minimal local account on first sight via the
-   * same upsert ActiveCAMT→songsue sync already uses, if songsue has never
-   * seen this student before. `ipAddress` is only used on that (rare, one-time
-   * per student) creation path, for its PDPA audit log entry.
+   * static qrToken / user ID (used for manual check-in fallback).
    */
-  static async resolveStudentByToken(token: string, ipAddress: string) {
-    const { local, cross } = splitCombinedQrToken(token);
-
-    const userId = verifyQrToken(local);
+  static async resolveStudentByToken(token: string) {
+    const userId = verifyQrToken(token);
     if (userId) {
       const found = await db.query.users.findFirst({
         where: eq(users.id, userId),
         with: { house: true },
       });
       if (found) return found;
-    }
-
-    if (cross) {
-      const email = verifyCrossAppQrToken(cross);
-      if (email) {
-        const found = await db.query.users.findFirst({
-          where: eq(users.email, email),
-          with: { house: true },
-        });
-        if (found) return found;
-
-        const profile = await fetchActiveCamtProfileByEmail(email);
-        if (profile) {
-          const { id } = await db.transaction((tx) =>
-            ActiveCamtSyncService.upsertSyncedUser(tx, profile, ipAddress)
-          );
-          return db.query.users.findFirst({
-            where: eq(users.id, id),
-            with: { house: true },
-          });
-        }
-      }
     }
 
     // Legacy: static qrToken UUID or direct user ID (manual search → confirm flow)

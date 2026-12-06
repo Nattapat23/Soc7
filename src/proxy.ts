@@ -101,8 +101,7 @@ export async function proxy(req: NextRequest) {
   }
 
   // profileCompleted no longer forces /onboarding here AT ALL — every
-  // signed-in user (student or otherwise, synced from ActiveCAMT or a
-  // completely fresh Google sign-in) lands straight on /dashboard. The full
+  // signed-in user (student or otherwise) lands straight on /dashboard. The full
   // 4-step wizard at /onboarding still exists and is still reachable
   // directly, but nothing routes anyone there automatically anymore.
   // Whatever's still missing — up to and including studentId/faculty for a
@@ -113,9 +112,6 @@ export async function proxy(req: NextRequest) {
   // The rest of the app already treats these fields as nullable throughout
   // (normalizeFaculty defaults a null faculty to CAMT, studentId displays
   // fall back to a placeholder, houseId has always been nullable pre-scan) —
-  // this was already a reachable state for any ActiveCAMT-synced account
-  // sitting between sync and first scan, just never one a plain Google
-  // sign-in could reach before now.
 
   // Completed profile visiting onboarding → redirect to dashboard
   if (user.profileCompleted && pathname === "/onboarding") {

@@ -129,14 +129,8 @@ export default function OnboardingClient({ initialSession }: { initialSession: S
   const set = <K extends keyof typeof formData>(key: K, value: (typeof formData)[K]) =>
     setFormData((p) => ({ ...p, [key]: value }));
 
-  // Pre-fill from whatever Songsue already knows about this account — e.g. a
-  // student who registered for a Songsue-linked event on ActiveCAMT first
-  // (ActiveCamtSyncService.upsertSyncedUser) already has identity AND
-  // medical/emergency-contact fields on their (still profileCompleted=false)
-  // row — the sync carries both now (product decision, see
-  // activecamt-sync.service.ts's SyncExternalRegistrationUser doc comment).
-  // Without this they'd have to retype all of it here even though it was
-  // never lost.
+  // Pre-fill from whatever is already stored on this account (e.g. fields saved
+  // via QuickProfileModal) so the student never has to retype them.
   useEffect(() => {
     (async () => {
       try {

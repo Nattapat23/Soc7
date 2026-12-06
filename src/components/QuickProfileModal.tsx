@@ -11,14 +11,10 @@ type EmergencyContact = { name: string; relationship: string; phone: string };
  * The compact, single-screen alternative to the full onboarding wizard —
  * shown inline (never a page nav) the first time an account with
  * profileCompleted=false tries to do something that actually needs it (see
- * DashboardClient.tsx's promptRegister). Most accounts reaching this already
- * have name/studentId/faculty/major/phone from an ActiveCAMT sync
- * (ActiveCamtSyncService.upsertSyncedUser) — proxy.ts no longer force-routes
- * those through /onboarding, so re-asking for data Songsue already has would
- * be pure friction. What's collected here is only what's genuinely never
- * synced from anywhere: nickname, contact channel, one emergency contact, and
- * Songsue's own PDPA consent (a separate legal basis from whatever consent
- * the source app collected). Medical fields are intentionally NOT asked here
+ * DashboardClient.tsx's promptRegister). proxy.ts no longer force-routes
+ * accounts through /onboarding, so this collects only what's still missing:
+ * student ID (if absent), phone, nickname, contact channel, one emergency
+ * contact, and PDPA consent. Medical fields are intentionally NOT asked here
  * — they're optional everywhere else in the app too — a student can add them
  * later from /dashboard/profile.
  *
@@ -203,8 +199,8 @@ export function QuickProfileModal({
         </div>
         <p style={{ fontSize: 13, color: "var(--text-secondary)", marginBottom: 20, lineHeight: 1.5 }}>
           {isTh
-            ? "ข้อมูลส่วนตัวของคุณถูกดึงมาจาก ActiveCAMT แล้ว เหลือแค่นี้ที่ Songsue ยังไม่มี"
-            : "Your info is already in from ActiveCAMT — this is just what Songsue doesn't have yet."}
+            ? "กรอกข้อมูลที่ยังขาดอีกเล็กน้อยก็ลงทะเบียนได้เลย"
+            : "Just fill in the few details we're still missing."}
         </p>
 
         {loading ? (

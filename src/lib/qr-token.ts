@@ -11,25 +11,11 @@ const SIG_LEN = 32;
 // the lookup falls through to legacy resolution, surfacing the confusing "Student
 // not found" error. 30s comfortably covers scan + network latency.
 const GRACE_MS = 30 * 1000;
-// Separates the two components of a combined QR value (see signCombinedQrToken) —
-// never appears inside either sub-token (both are HMAC hex/digits/dots/emails).
-const COMBINED_SEP = "~";
 
 function authSecret(): string {
   const s = process.env.AUTH_SECRET;
   if (!s) throw new Error("AUTH_SECRET is not set");
   return s;
-}
-
-// Cross-app verification secret: a DIFFERENT, dedicated shared secret already
-// configured on both songsue and ActiveCAMT for their service-to-service sync
-// endpoints (src/lib/integration-auth.ts) — deliberately NOT AUTH_SECRET, which
-// must stay app-local (see docs/songsue-deploy.md: sharing it would let a
-// session token replay across apps). Reusing the sync secret here only extends
-// its EXISTING cross-app trust boundary to one more purpose, rather than
-// standing up a new one.
-function crossAppSecret(): string | null {
-  return process.env.ACTIVECAMT_SYNC_SECRET || null;
 }
 
 /**
@@ -102,52 +88,4 @@ export function signQrToken(userId: string): { token: string; expiresAt: number 
  */
 export function verifyQrToken(token: string): string | null {
   return verify(token, authSecret());
-}
-
-/**
- * Cross-app companion token: same TOTP-style scheme as signQrToken, but keyed
- * by EMAIL (the one identifier both songsue's and ActiveCAMT's independently-
- * generated user tables share) and signed with the cross-app secret instead of
- * this app's own AUTH_SECRET — so the SIBLING app's scanner can verify it
- * without ever needing this app's session-signing key. Returns null (not a
- * token) when the cross-app secret isn't configured, matching every other
- * cross-app sync helper's "optional, no-ops when unset" convention.
- */
-export function signCrossAppQrToken(email: string): { token: string; expiresAt: number } | null {
-  const secret = crossAppSecret();
-  if (!secret) return null;
-  return sign(email.toLowerCase(), secret);
-}
-
-/** Verifies a cross-app token (see signCrossAppQrToken). Returns the email on success. */
-export function verifyCrossAppQrToken(token: string): string | null {
-  const secret = crossAppSecret();
-  if (!secret) return null;
-  return verify(token, secret);
-}
-
-/**
- * Combines a same-app token and an (optional) cross-app companion token into
- * the single string actually encoded in the QR — see signCombinedQrToken/
- * splitCombinedQrToken. `~` never appears in either sub-token.
- */
-export function signCombinedQrToken(userId: string, email: string): { token: string; expiresAt: number } {
-  const local = signQrToken(userId);
-  const cross = signCrossAppQrToken(email);
-  return {
-    token: cross ? `${local.token}${COMBINED_SEP}${cross.token}` : local.token,
-    expiresAt: local.expiresAt,
-  };
-}
-
-/**
- * Splits a scanned QR value into its same-app and (optional) cross-app parts.
- * A token with no `~` is either a legacy single-part token or one signed
- * before the cross-app secret was configured — `cross` is simply absent, and
- * every existing single-token code path is unaffected.
- */
-export function splitCombinedQrToken(token: string): { local: string; cross: string | null } {
-  const sepIdx = token.indexOf(COMBINED_SEP);
-  if (sepIdx === -1) return { local: token, cross: null };
-  return { local: token.slice(0, sepIdx), cross: token.slice(sepIdx + 1) };
 }

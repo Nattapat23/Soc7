@@ -85,7 +85,7 @@ type EventSession = {
   endTime: string;
   sortOrder: number;
 };
-type Event = { id: string; title: string; startTime: string; endTime: string; sessions?: EventSession[]; externalSource?: string | null };
+type Event = { id: string; title: string; startTime: string; endTime: string; sessions?: EventSession[] };
 
 // Sessions sorted into display order ("Day 1", "Day 2", …).
 function sortedSessions(sessions?: EventSession[]): EventSession[] {
@@ -263,15 +263,6 @@ export default function QRScannerPage() {
       .then((d) => {
         if (isMountedRef.current) {
           if (Array.isArray(d)) {
-            // Mirrored events (ActiveCAMT → Songsue, see ActiveCamtSyncService)
-            // ARE scannable here too — a confirmed check-in is synced back to
-            // ActiveCAMT (ScannerService.syncAttendedToActiveCamt) via an
-            // idempotent onConflictDoUpdate keyed on (session, student), so a
-            // student who was scanned on one app and later shows up to the
-            // other's scanner just re-confirms the same row rather than being
-            // silently overwritten. Registration also syncs both ways, so a
-            // student who registered on ActiveCAMT already has a matching
-            // "registered" row here to confirm against.
             const scannable: Event[] = d;
             setEvents(scannable);
             if (scannable.length > 0) {
