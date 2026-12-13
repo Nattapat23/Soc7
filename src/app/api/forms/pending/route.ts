@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { attendance, forms, formSubmissions, events } from "@/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import { attendance, forms, formSubmissions } from "@/db/schema";
+import { eq, inArray } from "drizzle-orm";
 import { isFormOpenForSubmission, canAccessSkillForm } from "@/lib/form-access";
 import { NextResponse } from "next/server";
 
@@ -35,28 +35,33 @@ export async function GET() {
     const userId = session.user.id;
     const role = session.user.role ?? null;
 
-    // Events the student is part of, and which of those they've actually attended.
-    const atts = await db
-      .select({ eventId: attendance.eventId, status: attendance.status })
+    // Events the student is part of, which of those they've actually attended,
+    // every form on those events (with the event title), and the student's own
+    // submissions. All independent reads — one DB round trip instead of four.
+    const myEventIds = db
+      .select({ eventId: attendance.eventId })
       .from(attendance)
       .where(eq(attendance.studentId, userId));
+    const [atts, eventForms, subs] = await Promise.all([
+      db
+        .select({ eventId: attendance.eventId, status: attendance.status })
+        .from(attendance)
+        .where(eq(attendance.studentId, userId)),
+      db.query.forms.findMany({
+        where: inArray(forms.eventId, myEventIds),
+        orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
+        with: { event: { columns: { title: true } } },
+      }),
+      db
+        .select({ formId: formSubmissions.formId })
+        .from(formSubmissions)
+        .where(eq(formSubmissions.studentId, userId)),
+    ]);
 
-    const involved = new Set<string>();
     const attended = new Set<string>();
     for (const a of atts) {
-      if (!a.eventId) continue;
-      involved.add(a.eventId);
-      if (a.status === "attended") attended.add(a.eventId);
+      if (a.eventId && a.status === "attended") attended.add(a.eventId);
     }
-    const involvedIds = [...involved];
-    if (involvedIds.length === 0) {
-      return NextResponse.json({ forms: [] }, { headers: { "Cache-Control": "no-store" } });
-    }
-
-    const eventForms = await db.query.forms.findMany({
-      where: inArray(forms.eventId, involvedIds),
-      orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
-    });
 
     // Keep only forms that are open AND this student is actually allowed to submit now.
     const candidates = eventForms.filter((f) => {
@@ -69,26 +74,8 @@ export async function GET() {
       return NextResponse.json({ forms: [] }, { headers: { "Cache-Control": "no-store" } });
     }
 
-    const subs = await db.query.formSubmissions.findMany({
-      where: and(
-        eq(formSubmissions.studentId, userId),
-        inArray(
-          formSubmissions.formId,
-          candidates.map((f) => f.id),
-        ),
-      ),
-      columns: { formId: true },
-    });
     const submitted = new Set(subs.map((s) => s.formId));
-
-    const evs = await db.query.events.findMany({
-      where: inArray(
-        events.id,
-        [...new Set(candidates.map((f) => f.eventId))],
-      ),
-      columns: { id: true, title: true },
-    });
-    const titleById = new Map(evs.map((e) => [e.id, e.title]));
+    const titleById = new Map(candidates.map((f) => [f.eventId, f.event?.title ?? null]));
 
     const pending: PendingForm[] = [];
     for (const f of candidates) {

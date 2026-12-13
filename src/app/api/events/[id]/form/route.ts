@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { forms, formSubmissions, attendance, users } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { awardIndividualPoints } from "@/lib/award-individual-points";
 import { NextResponse } from "next/server";
 import {
@@ -40,64 +40,76 @@ export async function GET(
     // "registered" day 1) and would wrongly report hasAttended=false for someone
     // who checked in on day 2. Mirrors the POST submit gate below. Checking in on
     // any single day is enough to open and submit the form.
-    const attRecord = await db.query.attendance.findFirst({
-      where: and(
-        eq(attendance.eventId, eventId),
-        eq(attendance.studentId, userId),
-        eq(attendance.status, "attended"),
-      ),
-    });
+    //
+    // All three reads are independent, so they go out together (one DB round
+    // trip instead of 2 + one per form). The student's submissions are selected
+    // by subquery on this event's forms rather than per form.
+    const [attRecord, allForms, mySubmissions] = await Promise.all([
+      db.query.attendance.findFirst({
+        where: and(
+          eq(attendance.eventId, eventId),
+          eq(attendance.studentId, userId),
+          eq(attendance.status, "attended"),
+        ),
+        columns: { id: true },
+      }),
+      db.query.forms.findMany({
+        where: eq(forms.eventId, eventId),
+        orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
+      }),
+      db
+        .select({ formId: formSubmissions.formId, answers: formSubmissions.answers })
+        .from(formSubmissions)
+        .where(
+          and(
+            eq(formSubmissions.studentId, userId),
+            inArray(
+              formSubmissions.formId,
+              db.select({ id: forms.id }).from(forms).where(eq(forms.eventId, eventId)),
+            ),
+          ),
+        ),
+    ]);
     const hasAttended = !!attRecord;
-
-    const allForms = await db.query.forms.findMany({
-      where: eq(forms.eventId, eventId),
-      orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
-    });
+    const submissionByForm = new Map(mySubmissions.map((sub) => [sub.formId, sub]));
 
     // S forms are gated by assignment (role/person + managers); other forms are
     // visible to everyone.
     const viewer = { id: userId, role: userRole };
     const visibleForms = allForms.filter((f) => f.formType !== "S" || canAccessSkillForm(f, viewer));
 
-    const formResponses = await Promise.all(
-      visibleForms.map(async (formObj) => {
-        const existingSubmission = await db.query.formSubmissions.findFirst({
-          where: and(
-            eq(formSubmissions.formId, formObj.id),
-            eq(formSubmissions.studentId, userId)
-          ),
-        });
+    const formResponses = visibleForms.map((formObj) => {
+      const existingSubmission = submissionByForm.get(formObj.id);
 
-        let result: { score: number; maxScore: number; hasGraded: boolean } | null = null;
-        if (existingSubmission) {
-          const { score, maxScore, hasGraded } = computeScore(
-            normalizeForm(formObj.questions),
-            (existingSubmission.answers as AnswerMap) || {}
-          );
-          if (hasGraded) result = { score, maxScore, hasGraded };
-        }
+      let result: { score: number; maxScore: number; hasGraded: boolean } | null = null;
+      if (existingSubmission) {
+        const { score, maxScore, hasGraded } = computeScore(
+          normalizeForm(formObj.questions),
+          (existingSubmission.answers as AnswerMap) || {}
+        );
+        if (hasGraded) result = { score, maxScore, hasGraded };
+      }
 
-        return {
-          id: formObj.id,
-          eventId: formObj.eventId,
-          formType: formObj.formType,
-          sortOrder: formObj.sortOrder,
-          title: formObj.title,
-          description: formObj.description,
-          questions: formObj.questions,
-          pointsAwarded: formObj.pointsAwarded,
-          individualPointsAwarded: formObj.individualPointsAwarded,
-          isActive: formObj.isActive,
-          isAwarded: formObj.isAwarded,
-          opensAt: formObj.opensAt,
-          closesAt: formObj.closesAt,
-          availability: getFormAvailability(formObj),
-          hasSubmitted: !!existingSubmission,
-          answers: existingSubmission?.answers || null,
-          result,
-        };
-      })
-    );
+      return {
+        id: formObj.id,
+        eventId: formObj.eventId,
+        formType: formObj.formType,
+        sortOrder: formObj.sortOrder,
+        title: formObj.title,
+        description: formObj.description,
+        questions: formObj.questions,
+        pointsAwarded: formObj.pointsAwarded,
+        individualPointsAwarded: formObj.individualPointsAwarded,
+        isActive: formObj.isActive,
+        isAwarded: formObj.isAwarded,
+        opensAt: formObj.opensAt,
+        closesAt: formObj.closesAt,
+        availability: getFormAvailability(formObj),
+        hasSubmitted: !!existingSubmission,
+        answers: existingSubmission?.answers || null,
+        result,
+      };
+    });
 
     return NextResponse.json({ forms: formResponses, hasAttended });
   } catch (error) {

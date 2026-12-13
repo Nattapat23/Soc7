@@ -65,34 +65,41 @@ export async function GET() {
       };
     };
 
-    const userAttendances = await db.query.attendance.findMany({
-      where: eq(attendance.studentId, userId),
-      with: { event: true, session: true },
-      orderBy: (a, { desc }) => [desc(a.checkInTime)],
-    });
+    // ── Batched lookups, all sent together in ONE round trip (they used to be on
+    // the order of E·(1 + S + F) round trips, then 4 sequential ones):
+    //   1. the student's attendance rows (with event + session)
+    //   2. all of THIS student's form submissions, as a Set of formIds
+    //   3. every form on every event the student has a row for (subquery)
+    //   4. S forms that may be assigned to the viewer on events they did NOT attend
+    // Only the arrival-rank query below has to wait for (1). ─────────────────────
+    const myEventIds = db
+      .select({ eventId: attendance.eventId })
+      .from(attendance)
+      .where(eq(attendance.studentId, userId));
+    const [userAttendances, submittedRows, allEventForms, allSForms] = await Promise.all([
+      db.query.attendance.findMany({
+        where: eq(attendance.studentId, userId),
+        with: { event: true, session: true },
+        orderBy: (a, { desc }) => [desc(a.checkInTime)],
+      }),
+      db
+        .select({ formId: formSubmissions.formId })
+        .from(formSubmissions)
+        .where(eq(formSubmissions.studentId, userId)),
+      db.query.forms.findMany({
+        where: inArray(forms.eventId, myEventIds),
+        orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
+      }),
+      db.query.forms.findMany({
+        where: eq(forms.formType, "S"),
+        with: { event: true },
+        orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
+      }),
+    ]);
 
     const attendedEventIds = new Set(userAttendances.map((a) => a.eventId));
-
-    // ── Batched lookups: these three replace what used to be on the order of
-    // E·(1 + S + F) per-request round-trips (a forms.findMany per event, a count()
-    // per session, and a findFirst per form) with three queries total. ────────────
-
-    // 1. All of THIS student's form submissions, as a Set of formIds (was a findFirst
-    //    per form). hasSubmission is now an in-memory lookup.
-    const submittedRows = await db
-      .select({ formId: formSubmissions.formId })
-      .from(formSubmissions)
-      .where(eq(formSubmissions.studentId, userId));
     const submittedFormIds = new Set(submittedRows.map((s) => s.formId));
 
-    // 2. Every form for every attended event, grouped by eventId (was a forms.findMany
-    //    per event inside the loop).
-    const allEventForms = attendedEventIds.size
-      ? await db.query.forms.findMany({
-          where: inArray(forms.eventId, [...attendedEventIds]),
-          orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
-        })
-      : [];
     const formsByEvent = new Map<string, typeof allEventForms>();
     for (const f of allEventForms) {
       const arr = formsByEvent.get(f.eventId) ?? [];
@@ -100,7 +107,7 @@ export async function GET() {
       formsByEvent.set(f.eventId, arr);
     }
 
-    // 3. Each checked-in session's arrival rank for THIS student, in ONE windowed
+    // Each checked-in session's arrival rank for THIS student, in ONE windowed
     //    query (was a count() per session). rank() over each session's check-in
     //    order; we then keep only this student's rows.
     const checkedInSessionIds = [
@@ -196,13 +203,7 @@ export async function GET() {
 
     // S forms the viewer is assigned to on events they did NOT attend — surfaced
     // so assigned evaluators can fill them without being a participant.
-    const assignedSForms = (
-      await db.query.forms.findMany({
-        where: eq(forms.formType, "S"),
-        with: { event: true },
-        orderBy: (f, { asc }) => [asc(f.sortOrder), asc(f.createdAt)],
-      })
-    ).filter((f) => f.event && !attendedEventIds.has(f.eventId) && isAssignedTo(f));
+    const assignedSForms = allSForms.filter((f) => f.event && !attendedEventIds.has(f.eventId) && isAssignedTo(f));
 
     // Group assigned forms by event into synthetic (no check-in) history entries.
     const assignedByEvent = new Map<string, typeof assignedSForms>();

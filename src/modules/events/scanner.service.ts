@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { attendance, users, houses, scoreHistory, eventSessions, forms, formSubmissions } from "@/db/schema";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { UsersService } from "../users/users.service";
 import { EventsService } from "./events.service";
 import { AuditService } from "../audit/audit.service";
@@ -364,10 +364,13 @@ export class ScannerService {
         if (updated.length === 0) {
           return { status: "already_checked_in", student: baseStudentInfo };
         }
-        const preTestWarning = await this.getPreTestWarning(eventId, student.id);
+        const [preTestWarning, studentWithHouse] = await Promise.all([
+          this.getPreTestWarning(eventId, student.id),
+          this.withAssignedHouse(student, studentWithMedical),
+        ]);
         return {
           status: "success",
-          student: await this.withAssignedHouse(student, studentWithMedical),
+          student: studentWithHouse,
           preTestWarning,
         };
       }
@@ -593,10 +596,13 @@ export class ScannerService {
         throw e;
       }
 
-      const preTestWarning = await this.getPreTestWarning(eventId, student.id);
+      const [preTestWarning, studentWithHouse] = await Promise.all([
+        this.getPreTestWarning(eventId, student.id),
+        this.withAssignedHouse(student, studentWithMedical),
+      ]);
       return {
         status: "success_walk_in",
-        student: await this.withAssignedHouse(student, studentWithMedical),
+        student: studentWithHouse,
         preTestWarning,
       };
     }
@@ -718,23 +724,29 @@ export class ScannerService {
     eventId: string,
     studentUserId: string
   ): Promise<{ formId: string; title: string } | null> {
-    const preTest = await db.query.forms.findFirst({
-      where: and(eq(forms.eventId, eventId), eq(forms.formType, "K_pre")),
-      orderBy: (f, { asc }) => [asc(f.sortOrder)],
-    });
+    // One query: the event's first pre-test plus whether this student has
+    // submitted it (left join), instead of two round trips.
+    const [preTest] = await db
+      .select({
+        id: forms.id,
+        title: forms.title,
+        isActive: forms.isActive,
+        closesAt: forms.closesAt,
+        submissionId: formSubmissions.id,
+      })
+      .from(forms)
+      .leftJoin(
+        formSubmissions,
+        and(eq(formSubmissions.formId, forms.id), eq(formSubmissions.studentId, studentUserId))
+      )
+      .where(and(eq(forms.eventId, eventId), eq(forms.formType, "K_pre")))
+      .orderBy(asc(forms.sortOrder))
+      .limit(1);
     // No pre-test, or it's been manually deactivated → nothing to warn about.
     if (!preTest || preTest.isActive === false) return null;
     // Skip if the pre-test window has fully closed — it can no longer be taken.
     if (preTest.closesAt && preTest.closesAt.getTime() < Date.now()) return null;
-
-    const submitted = await db.query.formSubmissions.findFirst({
-      where: and(
-        eq(formSubmissions.formId, preTest.id),
-        eq(formSubmissions.studentId, studentUserId)
-      ),
-      columns: { id: true },
-    });
-    if (submitted) return null;
+    if (preTest.submissionId) return null;
 
     return { formId: preTest.id, title: preTest.title };
   }
