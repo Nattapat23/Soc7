@@ -15,9 +15,7 @@ must invoke `tsx` yourself with `.env.local`.
 - Docker container **`songsue-db`** (`postgres:16-alpine`), host port **5433** (mapped to the
   container's internal `5432`), user `postgres`, password `postgres`, db `songsue`. It is often
   **stopped**.
-- This is a standalone `docker run`, NOT the `db` service in `docker-compose.yml` (that one is
-  for the superseded self-hosted deploy stack, deliberately doesn't expose a host port, and uses
-  different creds — see `/safe-deploy`'s note on the Portainer plan being unused for songsue).
+- This is a standalone `docker run` (the repo has no docker-compose file).
 
 ## Start it
 ```bash

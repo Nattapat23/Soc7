@@ -164,7 +164,7 @@ remote warning below before pushing anything.
 - If the merge is not a fast-forward and conflicts arise, stop and surface the
   conflict rather than force-anything.
 - This skill is git mechanics only. It does **not** deploy or migrate — Vercel
-  auto-deploys `daydeda/songsue`'s `main` on merge (see `docs/songsue-deploy.md`),
+  auto-deploys `Nattapat23/Soc7`'s `main` on merge,
   so make sure prod is already migrated (via /safe-deploy) for any schema-dependent
   change *before* you run step 5 (the merge).
 - Tagging (step 7) always happens after the merge (step 5) lands, never before —

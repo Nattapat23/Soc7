@@ -31,7 +31,7 @@ if (
 // Comma-separated list in the SUPER_ADMIN_EMAILS env var. No hardcoded fallback: a
 // personal address baked into source is a config landmine (and a non-@cmu.ac.th
 // account). Existing super_admins already hold the role in the DB; set this env var
-// (Portainer) to keep auto-promoting official accounts on sign-in.
+// (Vercel) to keep auto-promoting official accounts on sign-in.
 const SUPER_ADMIN_EMAILS = (process.env.SUPER_ADMIN_EMAILS ?? "")
   .split(",")
   .map((e) => e.trim().toLowerCase())

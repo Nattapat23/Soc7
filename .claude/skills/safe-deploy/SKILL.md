@@ -12,9 +12,9 @@ skill exists to make both impossible to repeat in songsue.
 
 ## Prod target: Vercel + Supabase
 
-Decision: 2026-07-19 (see `docs/songsue-deploy.md`). Songsue has its **own** Supabase
-project and Vercel project — separate from `smocamt-website`/ActiveCAMT's self-hosted
-Portainer deploy, which this repo does not touch and this skill does not cover.
+SOC 7 has its **own** Supabase project (Tokyo, `ap-northeast-1`) and deploys on Vercel
+(`vercel.json` region `hnd1`). It has no connection to ActiveCAMT or the CAMT university
+server. Production env vars are listed in `.env.production.example`.
 
 `npm run db:migrate` runs `tsx --env-file=.env src/db/migrate.ts`. There is **no `.env`
 committed to this repo** — create a local, gitignored `.env` pointing `DATABASE_URL` at
@@ -153,10 +153,9 @@ rule. Leave the schema; revert the code.
 
 | Thing | Value |
 | --- | --- |
-| Prod target | **Vercel + Supabase** (songsue's own project — see `docs/songsue-deploy.md`) |
+| Prod target | **Vercel + Supabase** (SOC 7's own project — env vars in `.env.production.example`) |
 | Migrate prod | Point a local, uncommitted `.env` at Supabase's pooler `DATABASE_URL`, then `npm run db:migrate` (brand-new DB: `npm run db:push` first) |
 | Local DB | `.env.local` → localhost `:5433`, db `songsue`. See `/db-local`. |
 | Migrate localhost | `npx tsx --env-file=.env.local src/db/migrate.ts` |
 | Schema types | `src/db/schema.ts` (keep in sync with migrate.ts) |
 | Branch | feature branch only — never push to `main` |
-| Not covered here | `smocamt-website`/ActiveCAMT's separate self-hosted Portainer deploy — different repo, different remote, untouched by anything in this file |

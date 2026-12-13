@@ -108,16 +108,6 @@ npm run db:seed
 npm run db:studio
 ```
 
-### 3.5 สคริปต์รันและทดสอบระบบบนเครื่อง Local (PowerShell Local Runner)
-สำหรับผู้พัฒนาที่ใช้ระบบปฏิบัติการ Windows สามารถเรียกใช้งานสคริปต์ทดสอบและติดตั้งสิ่งจำเป็นแบบอัตโนมัติได้ผ่านคำสั่ง:
-```powershell
-.\run-local.ps1
-```
-คุณลักษณะเด่นของสคริปต์ `run-local.ps1`:
-* **Auto Library Checks:** ตรวจสอบและติดตั้ง npm dependencies (รวมถึง `dotenv` และ `tsx`) ที่จำเป็นสำหรับการเชื่อมต่อและรันงานบน Local แบบอัตโนมัติ
-* **Auto-generated Config:** สร้างและตั้งค่าไฟล์ `.env` พร้อมสุ่มรหัสความปลอดภัย (`AUTH_SECRET`, `POSTGRES_PASSWORD`) และสลับค่าพอร์ตให้ตรงกับ localhost ทันที
-* **Flexible Launch Options:** เลือกรันเฉพาะฐานข้อมูลใน Docker, รันเฉพาะเว็บแอป Next.js, หรือรันแบบ Hybrid (ฐานข้อมูลใน Docker + เว็บเซิร์ฟเวอร์ด้านนอกผ่าน Node เพื่อความรวดเร็วในการ Hot-Reload) รวมถึงมีหน้าต่างควบคุม Drizzle Tools ครบถ้วน
-
 ### 4. รันเซิร์ฟเวอร์พัฒนา (Start Development Server)
 ```bash
 npm run dev
@@ -135,25 +125,6 @@ npm run start
 
 ---
 
-## 🐳 การใช้งานผ่าน Docker (Docker Containerization Blueprint)
-
-To simplify server deployments and keep the codebase 100% unchanged, you can run the entire platform inside isolated Docker containers:
-
-1. **Build and start containers in the background:**
-   ```bash
-   docker-compose up -d --build
-   ```
-2. **Access local server ports:**
-   * Next.js web application is exposed on **`http://localhost:3000`**
-   * Nginx reverse proxy handles dynamic request redirects and automated Let's Encrypt SSL certificates.
-
-3. **Prune Docker build caches (Recommended monthly cron job):**
-   ```bash
-   docker system prune -a --volumes -f
-   ```
-
----
-
 ## ⚖️ สัญญาอนุญาตและลิขสิทธิ์ (License)
 
-This project is licensed under the **CMU CAMT Academic License** — developed for วิทยาลัยศิลปะ สื่อ และเทคโนโลยี มหาวิทยาลัยเชียงใหม่. All rights reserved.
+This project is licensed under the **MIT License** — see [LICENSE](./LICENSE).

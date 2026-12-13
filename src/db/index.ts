@@ -39,9 +39,8 @@ if (process.env.DB_TYPE === "pglite") {
 } else {
   // `next build` imports every route module (incl. this one, transitively) to
   // collect page data, even for purely dynamic API routes with no real DB
-  // access at build time. Docker builds have no DATABASE_URL (it's injected at
-  // container runtime by docker-compose/docker-stack, never baked into the
-  // image) — mirrors the NEXT_PHASE guard already used for AUTH_URL in
+  // access at build time. The build may run without DATABASE_URL (it is set at
+  // runtime in the Vercel env) — mirrors the NEXT_PHASE guard already used for AUTH_URL in
   // src/auth.ts. A placeholder connection string is fine here: postgres-js
   // doesn't open a socket until a query actually runs, and this module is
   // never invoked during the static build itself.
@@ -68,4 +67,4 @@ if (process.env.DB_TYPE === "pglite") {
 }
 
 export const db = dbInstance;
-
+

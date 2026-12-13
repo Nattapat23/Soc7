@@ -1,8 +1,7 @@
 name: CI
 
-# Quality gate for pull requests into main. The existing docker-publish.yml builds
-# and ships the image AFTER merge; this runs BEFORE merge so broken code never
-# reaches main. Hard gates: unit tests + production build. Lint is currently
+# Quality gate for pull requests into main: runs BEFORE merge so broken code never
+# reaches main (Vercel deploys main after merge). Hard gates: unit tests + production build. Lint is currently
 # informational (see below).
 on:
   pull_request:
@@ -36,10 +35,9 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # Build-time placeholders only. The app reads these at RUNTIME (injected by
-          # Portainer), and postgres-js connects lazily, so a dummy URL lets the
-          # production build complete with no real database — mirroring the Docker
-          # image build, which also has no DB at build time.
+          # Build-time placeholders only. The app reads these at RUNTIME (set in
+          # Vercel), and postgres-js connects lazily, so a dummy URL lets the
+          # production build complete with no real database.
           DATABASE_URL: "postgres://ci:ci@localhost:5432/ci"
           AUTH_SECRET: "ci-build-only-not-a-real-secret"
           NEXT_TELEMETRY_DISABLED: "1"
