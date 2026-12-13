@@ -14,7 +14,7 @@ produces are snapshot bookkeeping for drizzle-kit's own diffing (`meta/`) only �
 they are frequently **not idempotent** (bare `CREATE TABLE`, no `IF NOT EXISTS`) and
 must never be run directly against a populated DB. A past change shipped a schema
 edit assuming the generated file was the real migration; it wasn't applied and the
-gap wasn't caught until later — see `docs/agile/user-stories/archives/US-FIX-20a.md`.
+gap wasn't caught until later.
 **Your deliverable is a new step appended to `src/db/migrate.ts`, not the drizzle/ file.**
 
 ## Hard rules — non-negotiable

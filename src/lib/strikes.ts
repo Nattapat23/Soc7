@@ -1,5 +1,4 @@
-// No-show strike-out constants. See docs/agile/01-product-backlog.md
-// (US-STRI-15a/b/c) for the underlying design.
+// No-show strike-out constants (US-STRI-15a/b/c).
 
 // Individual points deducted from a student per confirmed no-show. This is the
 // default pre-filled in the apply-strikes UI; staff with APPLY_STRIKES_ROLES

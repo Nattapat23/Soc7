@@ -553,8 +553,7 @@ async function migrate() {
   // (a day). Every event gets ≥1 session; attendance keys on the session, not the
   // event. Single-session events behave exactly as before. NON-DESTRUCTIVE and
   // idempotent throughout: create table, add nullable column, backfill, then
-  // tighten the unique constraint and NOT NULL last. See
-  // docs/features/multi-day-checkin-implementation.md.
+  // tighten the unique constraint and NOT NULL last.
   await sql`
     CREATE TABLE IF NOT EXISTS event_sessions (
       id uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -1016,9 +1015,7 @@ async function migrate() {
   // single deploy — nothing ever removed the reset, so it kept firing forever
   // (songsue keeps the four-faculty model; this reset was never intentional
   // long-term behavior even here). That's
-  // the "my house changed after a redeploy" bug (fixed 2026-07-06; see
-  // scripts/restore-houses-from-supabase.mjs for the one-time recovery of
-  // pre-reset assignments). DO NOT reintroduce an unconditional house_id
+  // the "my house changed after a redeploy" bug (fixed 2026-07-06). DO NOT reintroduce an unconditional house_id
   // reset here — it will immediately reproduce that bug on the next deploy.
   await sql`UPDATE users SET faculty = 'CAMT' WHERE faculty IS NULL`;
   console.log("  ✅ backfilled users.faculty");
@@ -1255,8 +1252,7 @@ async function migrate() {
   // student can hold both smo and anusmo with a different title in each).
   // users.position itself is left untouched (legacy, no longer written) — no
   // automated backfill, since a student active in more than one context makes
-  // the old value ambiguous; see scripts/list-legacy-positions.mjs for a
-  // read-only report to drive manual reassignment after this runs. All four
+  // the old value ambiguous. All four
   // nullable, no default. Additive/idempotent.
   await sql`ALTER TABLE club_members ADD COLUMN IF NOT EXISTS position text`;
   await sql`ALTER TABLE users ADD COLUMN IF NOT EXISTS major_position text`;

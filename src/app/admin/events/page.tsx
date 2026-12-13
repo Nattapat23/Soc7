@@ -2681,7 +2681,7 @@ export default function AdminEventsPage() {
                       // hidden: the student registration flow has no per-day path yet,
                       // so picking it would create an event where Day-2 pre-registrants
                       // get pushed into the walk-in path. Re-enable once per-session
-                      // registration ships. See docs/features/multi-day-checkin-implementation.md §10.
+                      // registration ships.
                       // { value: "per_session" as const, label: t.registrationModePerSession, desc: t.registrationModePerSessionDesc, recommended: false },
                     ]).map((opt) => {
                       const active = registrationMode === opt.value;

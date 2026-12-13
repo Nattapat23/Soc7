@@ -238,7 +238,7 @@ export const events = pgTable("events", {
   // event level and that registration is attendable at any/all sessions.
   // 'per_session' = registration + walk-in quota are tracked independently per
   // session (walk-ins re-open each day). Single-session events use 'once' and
-  // behave exactly as before. See docs/features/multi-day-checkin-implementation.md.
+  // behave exactly as before.
   registrationMode: text("registration_mode").$type<"once" | "per_session">().notNull().default("once"),
   targetThai: boolean("target_thai").default(true),
   targetInternational: boolean("target_international").default(true),

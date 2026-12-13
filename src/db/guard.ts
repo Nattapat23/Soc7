@@ -1,6 +1,6 @@
 /**
  * Safety guard for destructive / privileged CLI scripts (db:reset, db:seed,
- * promote-admin, elevate-admin).
+ * promote-admin).
  *
  * Per the project's deploy setup, `.env` points at the PRODUCTION Supabase DB
  * and these scripts run with `tsx --env-file=.env`. A stray `npm run db:reset`

@@ -114,7 +114,7 @@ export async function checkAndAwardPastEventPoints() {
             // counts ONCE for their house (COUNT(DISTINCT student) per house), so the
             // bonus reflects distinct people, not raw check-in rows. For single-session
             // events this is identical to before. (Per-day winner scoring is a parked
-            // decision — see docs/features/multi-day-points-policy.md.)
+            // decision.)
             const houseCounts: Record<string, { count: number; name: string; color: string }> = {};
             const houseMap = new Map(dbHouses.map((h) => [h.id, h]));
             const countedStudents = new Set<string>();
