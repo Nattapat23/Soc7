@@ -18,11 +18,6 @@ const QRCodeSVG = dynamic(
     )
   }
 );
-const FlagFlutter3D = dynamic(
-  () => import("@/components/home/FlagFlutter3D").then((mod) => mod.FlagFlutter3D),
-  { ssr: false }
-);
-import { useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
   LogOut,
@@ -65,7 +60,6 @@ import {
   colorGroupOfHouseId,
   COLORS,
   facultyHouseName,
-  facultyFlagSrc,
   facultyAccentColor,
   normalizeFaculty,
   type ColorId,
@@ -387,7 +381,6 @@ export default function DashboardClient({ initialSession }: { initialSession: Se
   // the matching bypass in /api/events/[id]/register. Without this, the button
   // stays disabled for them even though the POST would actually succeed.
   const hasPreviewAccess = !!session?.user?.previewAccess;
-  const prefersReducedMotion = useReducedMotion();
   const [events, setEvents] = useState<Event[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(true);
   // How the events section is rendered. "grid" is the action-first card grid
@@ -935,9 +928,6 @@ export default function DashboardClient({ initialSession }: { initialSession: Se
                 background: "rgba(255,255,255,0.6)"
               }}
             >
-              <div style={{ width: "100%", height: 140, margin: "0 auto", filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.15))" }}>
-                <FlagFlutter3D src={facultyFlagSrc(userFaculty)} prefersReducedMotion={!!prefersReducedMotion} />
-              </div>
               <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: myHouseAccentColor, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
                 <Trophy size={12} />
                 {myHouseName}
@@ -1128,7 +1118,7 @@ export default function DashboardClient({ initialSession }: { initialSession: Se
                 <p style={{ fontWeight: 700, fontSize: 16, color: "var(--text-primary)" }}>ประกาศสำคัญ | Important Announcement</p>
                 <p
                   style={{ fontSize: 14, color: "var(--text-secondary)" }}
-                  dangerouslySetInnerHTML={{ __html: parseRichText(announcement?.body ?? "ขณะนี้ Web Application ActiveCAMT อยู่ระหว่างการพัฒนาและทดสอบระบบเพื่อเพิ่มประสิทธิภาพในการใช้งานสูงสุด\nหากท่านพบข้อผิดพลาดหรือมีข้อสงสัยประการใด สามารถแจ้งปัญหาหรือติดต่อเราได้ที่ IG: smocamt.official") }}
+                  dangerouslySetInnerHTML={{ __html: parseRichText(announcement?.body ?? "ขณะนี้ Web Application SOC 7 อยู่ระหว่างการพัฒนาและทดสอบระบบเพื่อเพิ่มประสิทธิภาพในการใช้งานสูงสุด\nหากท่านพบข้อผิดพลาดหรือมีข้อสงสัยประการใด สามารถแจ้งปัญหาหรือติดต่อทีมงานได้") }}
                 />
               </div>
             </div>

@@ -43,7 +43,7 @@ const profileSchema = z.object({
   // own pre-submit guard, but never listed here — zod silently stripped it, so
   // POST never actually wrote it and users.pdpaConsent stayed false forever
   // regardless of what the student ticked. Genuine consent, not a formality:
-  // this is Songsue's own legal basis to hold the data, separate from
+  // this is SOC 7's own legal basis to hold the data, separate from
   // whatever consent (if any) was given to a synced-in account's source app.
   pdpaConsent: z.boolean().optional(),
 });

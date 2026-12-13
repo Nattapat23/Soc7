@@ -7,7 +7,6 @@ import { db } from "@/db"
 import { accounts, sessions, users, verificationTokens, clubMembers } from "@/db/schema"
 import { eq, and, isNotNull } from "drizzle-orm"
 import { AuditService } from "@/modules/audit/audit.service"
-import { isSiteMoved } from "@/lib/site-moved"
 import { isRemoteDatabase } from "@/db/guard"
 
 // Fail fast at runtime if AUTH_URL is missing in production: with trustHost:true an
@@ -22,7 +21,6 @@ import { isRemoteDatabase } from "@/db/guard"
 if (
   process.env.NODE_ENV === "production" &&
   process.env.NEXT_PHASE !== "phase-production-build" &&
-  !isSiteMoved() &&
   !process.env.AUTH_URL
 ) {
   throw new Error(
@@ -159,7 +157,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: 7 * 24 * 60 * 60 },
   // Auth.js's default cookie names (authjs.session-token, etc.) carry no
   // per-app namespace — cookies are scoped by hostname+path only, NOT port,
-  // so ActiveCAMT (localhost:3001) and Songsue (localhost:3000) running side
+  // so ActiveCAMT (localhost:3001) and SOC 7 (localhost:3000) running side
   // by side in local dev silently share/overwrite ONE browser cookie. Both
   // repos' .env.local also happen to hold the same AUTH_SECRET, so the JWT
   // still decodes "successfully" in whichever app didn't set it last — just
@@ -174,12 +172,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   // @auth/core/lib/utils/cookie.js) — never copy the `options` shape here by
   // hand, since `secure` depends on the request's protocol at runtime.
   cookies: {
-    sessionToken: { name: "songsue.session-token" },
-    callbackUrl: { name: "songsue.callback-url" },
-    csrfToken: { name: "songsue.csrf-token" },
-    pkceCodeVerifier: { name: "songsue.pkce.code_verifier" },
-    state: { name: "songsue.state" },
-    nonce: { name: "songsue.nonce" },
+    sessionToken: { name: "soc7.session-token" },
+    callbackUrl: { name: "soc7.callback-url" },
+    csrfToken: { name: "soc7.csrf-token" },
+    pkceCodeVerifier: { name: "soc7.pkce.code_verifier" },
+    state: { name: "soc7.state" },
+    nonce: { name: "soc7.nonce" },
   },
   providers: [
     Google({

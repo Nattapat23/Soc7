@@ -44,10 +44,10 @@ const notoSansSC = Noto_Sans_SC({
 });
 
 export const metadata: Metadata = {
-  title: "Two Media In Arts",
+  title: "SOC 7",
   description:
-    "The official student activity management platform for CAMT, Chiang Mai University. Register for events, track your house points, and manage attendance.",
-  keywords: ["CAMT", "CMU", "student activities", "house points", "attendance"],
+    "SOC 7 — student activity platform, Chiang Mai University. Register for events, track your house points, and manage attendance.",
+  keywords: ["SOC 7", "CMU", "student activities", "house points", "attendance"],
 };
 
 import { SessionProvider } from "@/components/providers/SessionProvider";
@@ -55,15 +55,6 @@ import { LanguageProvider } from "@/lib/LanguageContext";
 import { LanguageWrapper } from "@/lib/LanguageWrapper";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { MovedNotice } from "@/components/MovedNotice";
-import { isSiteMoved } from "@/lib/site-moved";
-
-// The app is now self-hosted at activecamt.camt.cmu.ac.th. The retired Vercel
-// deployment points at a separate, now-stale Supabase DB — so on Vercel we replace
-// the entire app with a "we've moved" screen to prevent split-brain writes. The flag
-// lives in @/lib/site-moved so the edge proxy and auth module share the exact same
-// definition (see src/lib/site-moved.ts).
-const SITE_MOVED = isSiteMoved();
 
 export default function RootLayout({
   children,
@@ -73,19 +64,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${ibmPlexSans.variable} ${ibmPlexSansThai.variable} ${notoSansMyanmar.variable} ${notoSansSC.variable} h-full`} data-scroll-behavior="smooth">
       <body className="min-h-full flex flex-col antialiased">
-        {SITE_MOVED ? (
-          <MovedNotice />
-        ) : (
-          <LanguageProvider>
-            <LanguageWrapper>
-              <SessionProvider>
-                {children}
-                <Analytics />
-                <SpeedInsights />
-              </SessionProvider>
-            </LanguageWrapper>
-          </LanguageProvider>
-        )}
+        <LanguageProvider>
+          <LanguageWrapper>
+            <SessionProvider>
+              {children}
+              <Analytics />
+              <SpeedInsights />
+            </SessionProvider>
+          </LanguageWrapper>
+        </LanguageProvider>
       </body>
     </html>
   );

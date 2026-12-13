@@ -677,7 +677,7 @@ export default function ProfilePage() {
                     required
                     value={formData.contactChannels}
                     onChange={(e) => set("contactChannels", e.target.value)}
-                    placeholder="IG: smocamt.official / LINE: smocamt.official"
+                    placeholder="IG: yourname / LINE: yourname"
                     style={{
                       borderColor: validationTriggered && !formData.contactChannels.trim() ? "#ef4444" : undefined,
                       boxShadow: validationTriggered && !formData.contactChannels.trim() ? "0 0 0 1px #ef4444" : undefined

@@ -80,17 +80,6 @@ export const FACULTY_HOUSE_NAMES: Record<FacultyId, string> = {
 export const facultyHouseName = (faculty: unknown): string =>
   FACULTY_HOUSE_NAMES[normalizeFaculty(faculty)];
 
-// The animated 3D flag (.glb, public/flag_house/) for each faculty's house —
-// assets in public/flag_house.
-export const FACULTY_FLAG_SRC: Record<FacultyId, string> = {
-  CAMT: "/flag_house/camt_flag.glb",
-  MASSCOM: "/flag_house/Masscom_flag.glb",
-  ARCH: "/flag_house/architecture_flag.glb",
-  ARTS: "/flag_house/Fine_art_flag.glb",
-};
-
-export const facultyFlagSrc = (faculty: unknown): string =>
-  FACULTY_FLAG_SRC[normalizeFaculty(faculty)];
 
 // Signature colour of each faculty's flag/banner (sampled from the .glb art),
 // used to tint the house name label so it visually matches its flag.

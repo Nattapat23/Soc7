@@ -591,7 +591,7 @@ export default function OnboardingClient({ initialSession }: { initialSession: S
             </div>
             <div className="field flex-1">
               <label className={lbl}>{t.contactChannels} <span style={{ color: "#ef4444" }}>*</span></label>
-              <input className={inp} placeholder="IG: smocamt / LINE: smocamt" value={formData.contactChannels} onChange={(e) => set("contactChannels", e.target.value)} style={errStyle(validationTriggered && !formData.contactChannels.trim())} />
+              <input className={inp} placeholder="IG: yourname / LINE: yourname" value={formData.contactChannels} onChange={(e) => set("contactChannels", e.target.value)} style={errStyle(validationTriggered && !formData.contactChannels.trim())} />
               <ErrMsg show={validationTriggered && !formData.contactChannels.trim()} msg={isTh ? "กรุณากรอกช่องทางติดต่อ" : "Required"} />
             </div>
           </div>
@@ -802,7 +802,7 @@ export default function OnboardingClient({ initialSession }: { initialSession: S
         {/* Brand & Close */}
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 28 }}>
           <div>
-            <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--accent-primary)", marginBottom: 2 }}>SMO CAMT</div>
+            <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--accent-primary)", marginBottom: 2 }}>SOC 7</div>
             <div className="gradient-text" style={{ fontSize: 18, fontWeight: 900, letterSpacing: "-0.02em", lineHeight: 1.35, paddingBottom: "2px" }}>
               {lang === "th" ? "ลงทะเบียน" : "Registration"}
             </div>
@@ -907,7 +907,7 @@ export default function OnboardingClient({ initialSession }: { initialSession: S
           >
             {/* Brand */}
             <div style={{ marginBottom: 36 }}>
-              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--accent-primary)", marginBottom: 4 }}>SMO CAMT</div>
+              <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: "var(--accent-primary)", marginBottom: 4 }}>SOC 7</div>
               <div className="gradient-text" style={{ fontSize: 22, fontWeight: 900, letterSpacing: "-0.03em", lineHeight: 1.35, paddingBottom: "2px" }}>
                 {lang === "th" ? "ลงทะเบียน" : "Registration"}
               </div>

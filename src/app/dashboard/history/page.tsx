@@ -26,7 +26,7 @@ const FORM_TYPE_LABELS: Record<string, string> = {
 // Auto-save draft key. Drafts live only in this browser's localStorage —
 // never sent to the server, so they cost nothing against Supabase/Vercel
 // quotas. Keyed per event+form so each form keeps its own in-progress answers.
-const draftKey = (eventId: string, formId: string) => `activecamt:form-draft:${eventId}:${formId}`;
+const draftKey = (eventId: string, formId: string) => `soc7:form-draft:${eventId}:${formId}`;
 
 interface EventFormStatus {
   id: string;

@@ -1,9 +1,9 @@
 // Minimal, dependency-free iCalendar (RFC 5545) generation + "add to calendar"
-// URL builders for ActiveCAMT. Hand-rolled deliberately: the spec subset we need
+// URL builders for SOC7. Hand-rolled deliberately: the spec subset we need
 // is tiny, and we don't want a third-party dep running on the public, tokenized
 // .ics feed endpoint.
 //
-// All ActiveCAMT times are stored as instants (UTC in the DB). The university is
+// All SOC7 times are stored as instants (UTC in the DB). The university is
 // in a single fixed timezone with no DST, so we emit timed events anchored to
 // Asia/Bangkok (+07:00) via a VTIMEZONE block, and convert to UTC for the
 // Google/Outlook quick-add URLs.
@@ -95,10 +95,10 @@ export function buildVCalendar(items: CalItem[]): string {
   const lines: string[] = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//ActiveCAMT//Calendar//EN",
+    "PRODID:-//SOC7//Calendar//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:ActiveCAMT",
+    "X-WR-CALNAME:SOC7",
     `X-WR-TIMEZONE:${TZID}`,
     // Fixed +07:00 timezone, no DST → a single STANDARD component.
     "BEGIN:VTIMEZONE",
@@ -114,7 +114,7 @@ export function buildVCalendar(items: CalItem[]): string {
 
   for (const item of items) {
     lines.push("BEGIN:VEVENT");
-    lines.push(`UID:${item.uid}@activecamt`);
+    lines.push(`UID:${item.uid}@soc7`);
     lines.push(`DTSTAMP:${formatUtc(now)}`);
     if (item.allDay) {
       lines.push(`DTSTART;VALUE=DATE:${formatDate(item.start)}`);

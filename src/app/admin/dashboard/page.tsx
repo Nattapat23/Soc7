@@ -172,7 +172,7 @@ export default function AdminDashboardOverview() {
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `activecamt_attendance_${new Date().toISOString().split("T")[0]}.csv`;
+      a.download = `soc7_attendance_${new Date().toISOString().split("T")[0]}.csv`;
       a.click();
       window.URL.revokeObjectURL(url);
     }

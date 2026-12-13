@@ -98,7 +98,7 @@ export async function GET(
       status: 200,
       headers: {
         "Content-Type": "text/calendar; charset=utf-8",
-        "Content-Disposition": 'attachment; filename="activecamt.ics"',
+        "Content-Disposition": 'attachment; filename="soc7.ics"',
         "Cache-Control": "private, no-store",
       },
     });

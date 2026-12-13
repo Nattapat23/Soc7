@@ -1,6 +1,6 @@
 /**
  * Single source of truth for the site-wide registration launch date. Shared
- * by SongsueLanding.tsx (the cosmetic countdown/lock on the landing page CTA)
+ * by the old landing page (the cosmetic countdown/lock on the landing page CTA)
  * and the edge proxy (src/proxy.ts — the REAL enforcement: pre-launch, only
  * previewAccess testers and admin-capable staff may actually reach a signed-in
  * page). Keeping both on one constant means the marketing countdown can never

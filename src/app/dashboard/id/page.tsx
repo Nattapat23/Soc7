@@ -15,11 +15,6 @@ const QRCodeSVG = dynamic(
     )
   }
 );
-const FlagFlutter3D = dynamic(
-  () => import("@/components/home/FlagFlutter3D").then((mod) => mod.FlagFlutter3D),
-  { ssr: false }
-);
-import { useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import {
   Trophy,
@@ -38,7 +33,6 @@ import {
   colorGroupOfHouseId,
   COLORS,
   facultyHouseName,
-  facultyFlagSrc,
   facultyAccentColor,
   normalizeFaculty,
   type ColorId,
@@ -61,7 +55,6 @@ interface HouseItem {
 export default function DigitalIdPage() {
   const { data: session, status } = useSession();
   const { t, lang } = useLanguage();
-  const prefersReducedMotion = useReducedMotion();
   const [houses, setHouses] = useState<HouseItem[]>([]);
   const [loadingHouses, setLoadingHouses] = useState(true);
   const [myStanding, setMyStanding] = useState<{ points: number; rank: number | null; total: number } | null>(null);
@@ -198,9 +191,6 @@ export default function DigitalIdPage() {
               border: `1px solid ${houseInfo.color}30`
             }}
           >
-            <div style={{ width: "100%", height: 150, margin: "0 auto", filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.15))" }}>
-              <FlagFlutter3D src={facultyFlagSrc(userFaculty)} prefersReducedMotion={!!prefersReducedMotion} />
-            </div>
             <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: myHouseAccentColor, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
               <Trophy size={12} />
               {myHouseName}

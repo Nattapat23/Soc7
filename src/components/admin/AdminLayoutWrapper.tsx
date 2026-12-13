@@ -39,8 +39,7 @@ export function AdminLayoutWrapper({
           {isSidebarOpen ? <X size={24} style={{ pointerEvents: "none" }} /> : <Menu size={24} style={{ pointerEvents: "none" }} />}
         </button>
         <div className="flex items-center gap-3">
-          <img src="/songsue-logo.png" className="w-12 h-12 object-contain" alt="Songsue" width={48} height={48} style={{ width: 48, height: 48 }} />
-          <span className="gradient-text font-black text-xl">Songsue</span>
+          <span className="gradient-text font-black text-xl">SOC 7</span>
         </div>
       </header>
 
@@ -62,15 +61,6 @@ export function AdminLayoutWrapper({
       `}>
         <div style={{ marginBottom: 40, display: "flex", alignItems: "center" }}>
           <Link href="/admin" style={{ display: "flex", alignItems: "center", gap: 14, textDecoration: "none" }}>
-            <img
-              src="/songsue-logo.png"
-              className="object-contain"
-              alt="Songsue"
-              style={{
-                width: 72,
-                height: 72,
-              }}
-            />
             <div style={{ display: "flex", flexDirection: "column" }}>
               <span style={{
                 fontSize: 22,
@@ -79,7 +69,7 @@ export function AdminLayoutWrapper({
                 letterSpacing: "-0.03em",
                 lineHeight: 1
               }}>
-                Songsue
+                SOC 7
               </span>
               <span style={{ 
                 fontSize: 10, 

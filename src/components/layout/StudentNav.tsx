@@ -161,7 +161,7 @@ transform: user.imageTransform ? `scale(${user.imageTransform.scale}) translate(
 {/* Brand/Logo (Desktop Left, Mobile Right) */}
 <div className="nav-left">
 <Link href="/dashboard" className="logo">
-<img src="/songsue-logo.png" alt="Songsue" className="logo-icon" />
+<span className="logo-text">SOC 7</span>
 </Link>
 </div>
 
@@ -317,7 +317,7 @@ transform: user.imageTransform ? `scale(${user.imageTransform.scale}) translate(
 >
 <div className="sidebar-header">
 <div className="logo">
-<img src="/songsue-logo.png" alt="Songsue" className="logo-icon" />
+<span className="logo-text">SOC 7</span>
 </div>
 <button
 className="sidebar-close touch-target"
@@ -438,10 +438,12 @@ gap: 12px;
 text-decoration: none;
 color: inherit;
 }
-.logo-icon {
-height: 68px;
-width: auto;
-object-fit: contain;
+.logo-text {
+font-size: 22px;
+font-weight: 900;
+letter-spacing: -0.02em;
+color: var(--text-primary);
+white-space: nowrap;
 }
 .user-section {
 display: flex;

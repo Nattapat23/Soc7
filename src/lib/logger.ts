@@ -68,7 +68,7 @@ export const logger = {
 };
 
 async function sendAlert(webhook: string, err: Error, context?: Record<string, unknown>) {
-  const summary = `🚨 ActiveCAMT error: ${err.name}: ${err.message}`;
+  const summary = `🚨 SOC 7 error: ${err.name}: ${err.message}`;
   // Discord incoming webhooks expect { content }; everything else gets a generic
   // JSON envelope (works for Slack-compatible and custom collectors).
   const isDiscord = webhook.includes("discord.com/api/webhooks");

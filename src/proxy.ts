@@ -2,20 +2,11 @@ import { auth } from "@/auth";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { canEnterAdminAny, isScannerOnlyAny, isScannerOnlyAllowedPath, effectiveRoles, SCANNER_HREF } from "@/lib/admin-access";
-import { isSiteMoved } from "@/lib/site-moved";
 import { isRegistrationOpen } from "@/lib/registration-window";
 
 // Next.js 16: "middleware" renamed to "proxy"
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-
-  // Retired "we've moved" deploy: the real app is gone and this deployment has no
-  // auth/DB env. Pass every request straight through so the root layout can render
-  // the self-contained MovedNotice instead of us calling auth() (which would hit the
-  // missing DB and 500). The notice screen replaces the whole app regardless of path.
-  if (isSiteMoved()) {
-    return NextResponse.next();
-  }
 
   // Allow public paths and Next.js internals to pass through, launch date or
   // not — these must always work regardless of the pre-launch gate below
@@ -34,10 +25,7 @@ export async function proxy(req: NextRequest) {
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon.ico") ||
-    pathname.startsWith("/smocamt-logo.png") ||
-    pathname.startsWith("/smocamt-logo-icon.png") ||
-    pathname.startsWith("/icon.svg") ||
-    pathname.startsWith("/flag_house");
+    pathname.startsWith("/icon.png");
 
   if (isAlwaysPublicPath) {
     return NextResponse.next();
@@ -148,10 +136,7 @@ export const config = {
   // Supabase-backed deploys serve these from a cross-origin URL the proxy never
   // sees, so this only affects the self-hosted (local-disk) deploy.
   //
-  // `flag_house` and `songsue-logo.png` are excluded for the same reason —
-  // house flags and the nav bar's brand logo render for signed-out guests on
-  // /dashboard and /login. `icon.png` is the App Router favicon (replaced the old
-  // `icon.svg`) and must stay public so the browser tab icon loads for
-  // signed-out visitors.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|smocamt-logo.png|smocamt-logo-icon.png|icon.png|songsue-logo.png|uploads|flag_house).*)"],
+  // `icon.png` is the App Router favicon and must stay public so the browser tab
+  // icon loads for signed-out visitors.
+  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|icon.png|uploads).*)"],
 };

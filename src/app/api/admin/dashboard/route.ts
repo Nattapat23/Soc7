@@ -221,7 +221,7 @@ export async function GET(req: Request) {
       return new NextResponse(stream, {
         headers: {
           "Content-Type": "text/csv; charset=utf-8",
-          "Content-Disposition": `attachment; filename="activecamt_attendance_${new Date().toISOString().split("T")[0]}.csv"`,
+          "Content-Disposition": `attachment; filename="soc7_attendance_${new Date().toISOString().split("T")[0]}.csv"`,
         },
       });
     }

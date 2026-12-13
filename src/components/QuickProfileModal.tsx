@@ -237,7 +237,7 @@ export function QuickProfileModal({
               </div>
               <div className="field flex-1">
                 <label className={lbl}>{t.contactChannels} <span style={{ color: "#ef4444" }}>*</span></label>
-                <input className={inp} placeholder="IG: smocamt / LINE: smocamt" value={contactChannels} onChange={(e) => setContactChannels(e.target.value)} style={errStyle(!contactChannels.trim())} />
+                <input className={inp} placeholder="IG: yourname / LINE: yourname" value={contactChannels} onChange={(e) => setContactChannels(e.target.value)} style={errStyle(!contactChannels.trim())} />
               </div>
             </div>
 

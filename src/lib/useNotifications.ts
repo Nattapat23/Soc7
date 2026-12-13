@@ -19,7 +19,7 @@ import type { NotifItem } from "@/components/NotificationToasts";
 export function useNotifications(userId: string | undefined, intervalMs: number) {
   const [items, setItems] = useState<NotifItem[]>([]);
   const seenRef = useRef<Set<string>>(new Set());
-  const key = userId ? `activecamt:notif-seen:${userId}` : null;
+  const key = userId ? `soc7:notif-seen:${userId}` : null;
 
   const dismiss = useCallback((id: string) => {
     setItems((prev) => prev.filter((n) => n.id !== id));
