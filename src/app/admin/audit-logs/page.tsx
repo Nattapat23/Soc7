@@ -79,7 +79,7 @@ export default function AdminAuditLogsPage() {
                   <th style={{ whiteSpace: "nowrap" }}>{t.thTimestamp}</th>
                   <th style={{ whiteSpace: "nowrap" }}>{t.thActor}</th>
                   <th style={{ minWidth: 260 }}>{t.thAction}</th>
-                  <th style={{ minWidth: 280, whiteSpace: "nowrap" }}>{t.thTarget}</th>
+                  <th style={{ minWidth: 200, whiteSpace: "nowrap" }}>{t.thTarget}</th>
                   <th style={{ whiteSpace: "nowrap" }}>{t.thIpAddress}</th>
                 </tr>
               </thead>
@@ -124,11 +124,13 @@ export default function AdminAuditLogsPage() {
                       )}
                     </td>
                     <td>
-                      <span className="badge badge-red" style={{ fontSize: 11 }}>
+                      {/* Long actions must wrap: a nowrap badge stretches this column and
+                          pushes the IP Address column out of view. */}
+                      <span className="badge badge-red" style={{ fontSize: 11, whiteSpace: "normal", textAlign: "left" }}>
                         {log.action}
                       </span>
                     </td>
-                    <td style={{ minWidth: 280, maxWidth: 420, whiteSpace: "normal", wordBreak: "break-word" }}>
+                    <td style={{ minWidth: 200, maxWidth: 320, whiteSpace: "normal", wordBreak: "break-word" }}>
                       <span style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: 14 }}>
                         {log.target?.name ?? "—"}
                       </span>
