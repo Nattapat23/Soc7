@@ -7,7 +7,7 @@
 
 import { and, eq, isNull, or, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { DEFAULT_FACULTY, type FacultyId, isFacultyId, normalizeFaculty } from "@/lib/faculties";
+import { DEFAULT_FACULTY, type FacultyId, isFacultyId } from "@/lib/faculties";
 
 // True iff a row's role(s) are nothing but "student" (or absent) — i.e. the
 // null->CAMT default below is safe to apply. A brand-new staff/leadership
@@ -108,5 +108,6 @@ export function matchesFacultyScope(
   if (scope.global) return true;
   if (scope.faculty === null) return false;
   if (rowFaculty == null && !isStudentOnlyRow(rowRole, rowRoles)) return false;
-  return normalizeFaculty(rowFaculty) === scope.faculty;
+  // Only a null faculty means CAMT; an unknown/retired one (e.g. 'ARCH') matches nobody.
+  return (rowFaculty ?? DEFAULT_FACULTY) === scope.faculty;
 }

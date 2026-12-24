@@ -148,13 +148,25 @@ export async function POST(req: Request) {
     // 2. Update User in a transaction so the guard + PDPA audit write commit
     // atomically. The house follows directly from the faculty (one house each).
     // Postgres row locking makes the WHERE profileCompleted=false race-safe.
+    //
+    // Faculty is also the admin data scope (src/lib/faculty-scope.ts), so staff must
+    // not pick their own here: only super_admin may choose one freely, a faculty
+    // already assigned to a staff account wins, and an unassigned admin stays
+    // unassigned. Plain students always get the one derived from their student id.
+    const actorRoles = effectiveRoles(session.user.role, session.user.roles);
+    const isStaff = isAdmin || actorRoles.some((r) => r !== "student");
+    const faculty = actorRoles.includes("super_admin")
+      ? data.faculty ?? DEFAULT_FACULTY
+      : isStaff
+        ? existing?.faculty ?? (isAdmin ? null : data.faculty)
+        : data.faculty;
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx
         .update(users)
         .set({
           ...data,
-          faculty: data.faculty ?? DEFAULT_FACULTY,
-          houseId: houseForFaculty(data.faculty)?.id ?? null,
+          faculty,
+          houseId: houseForFaculty(faculty)?.id ?? null,
           profileCompleted: true,
           updatedAt: new Date(),
         })

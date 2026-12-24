@@ -9,6 +9,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { HOUSES } from "@/lib/faculties";
+import { matchesFacultyScope } from "@/lib/faculty-scope";
 import { POST as onboard } from "@/app/api/profile/route";
 import { GET as getMembers } from "@/app/api/houses/[houseId]/members/route";
 import { HousesService } from "@/modules/houses/houses.service";
@@ -68,5 +69,23 @@ describe("7 faculty houses", () => {
     expect((await own.json()).members.map((m: { id: string }) => m.id)).toEqual(["691810001"]);
     expect((await members("law")).status).toBe(403);
     expect((await members("masscom-red")).status).toBe(404);
+  });
+
+  it.each([
+    ["unassigned admin sending a faculty", null, { faculty: "LAW" }, null],
+    ["unassigned admin typing a student id", null, { studentId: "692010099" }, null],
+    ["assigned admin typing another faculty's id", "SOC", { studentId: "692010098" }, "SOC"],
+  ])("does not let staff choose their own scope: %s", async (name, assigned, body, expected) => {
+    await db.insert(users).values({ id: name, name, email: `${name}@test.local`, role: "admin", roles: ["admin"], faculty: assigned });
+    mockSession = { user: { id: name, role: "admin", roles: ["admin"] } };
+    const res = await onboard(new Request("http://test", { method: "POST", body: JSON.stringify({ name: "Admin", ...body }) }));
+    expect(res.status).toBe(200);
+    expect((await db.query.users.findFirst({ where: eq(users.id, name) }))?.faculty).toBe(expected);
+  });
+
+  it("treats only a null faculty as CAMT when scoping", () => {
+    const camt = { global: false, faculty: "CAMT" } as const;
+    expect(matchesFacultyScope(null, camt)).toBe(true);
+    expect(matchesFacultyScope("ARCH", camt)).toBe(false);
   });
 });
