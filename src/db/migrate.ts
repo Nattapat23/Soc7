@@ -1018,7 +1018,15 @@ async function migrate() {
   // long-term behavior even here). That's
   // the "my house changed after a redeploy" bug (fixed 2026-07-06). DO NOT reintroduce an unconditional house_id
   // reset here — it will immediately reproduce that bug on the next deploy.
-  await sql`UPDATE users SET faculty = 'CAMT' WHERE faculty IS NULL`;
+  //
+  // Plain students only: on a staff row a null faculty means "not assigned yet, sees
+  // nothing" (src/lib/faculty-scope.ts), so filling it in would grant CAMT access.
+  await sql`
+    UPDATE users SET faculty = 'CAMT'
+    WHERE faculty IS NULL
+      AND COALESCE(role, 'student') = 'student'
+      AND COALESCE(roles, '[]'::jsonb) <@ '["student"]'::jsonb
+  `;
   console.log("  ✅ backfilled users.faculty");
 
   // 66. No-show strike-out: users.no_show_count / users.registration_blocked.

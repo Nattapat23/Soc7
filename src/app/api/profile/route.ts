@@ -151,14 +151,15 @@ export async function POST(req: Request) {
     //
     // Faculty is also the admin data scope (src/lib/faculty-scope.ts), so staff must
     // not pick their own here: only super_admin may choose one freely, a faculty
-    // already assigned to a staff account wins, and an unassigned admin stays
-    // unassigned. Plain students always get the one derived from their student id.
+    // already assigned to a staff account wins, and unassigned staff (admins, SMO,
+    // club/major presidents) stay unassigned until a super_admin assigns them. Their
+    // house, which grants no access to admin data, still follows their student id. Plain students always get the one derived from their student id.
     const actorRoles = effectiveRoles(session.user.role, session.user.roles);
     const isStaff = isAdmin || actorRoles.some((r) => r !== "student");
     const faculty = actorRoles.includes("super_admin")
       ? data.faculty ?? DEFAULT_FACULTY
       : isStaff
-        ? existing?.faculty ?? (isAdmin ? null : data.faculty)
+        ? existing?.faculty ?? null
         : data.faculty;
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx
@@ -166,7 +167,7 @@ export async function POST(req: Request) {
         .set({
           ...data,
           faculty,
-          houseId: houseForFaculty(faculty)?.id ?? null,
+          houseId: houseForFaculty(faculty ?? facultyFromStudentId(data.studentId))?.id ?? null,
           profileCompleted: true,
           updatedAt: new Date(),
         })

@@ -83,6 +83,17 @@ describe("7 faculty houses", () => {
     expect((await db.query.users.findFirst({ where: eq(users.id, name) }))?.faculty).toBe(expected);
   });
 
+  it.each([["smo", "11"], ["club_president", "12"], ["major_president", "13"]])(
+    "gives an unassigned %s a house but no data scope",
+    async (role, n) => {
+      await db.insert(users).values({ id: role, name: role, email: `${role}@test.local`, role, roles: ["student", role] });
+      mockSession = { user: { id: role, role, roles: ["student", role] } };
+      expect((await submit(`6920100${n}`)).status).toBe(200);
+      const row = await db.query.users.findFirst({ where: eq(users.id, role) });
+      expect(row).toMatchObject({ faculty: null, houseId: "law" });
+    },
+  );
+
   it("treats only a null faculty as CAMT when scoping", () => {
     const camt = { global: false, faculty: "CAMT" } as const;
     expect(matchesFacultyScope(null, camt)).toBe(true);
