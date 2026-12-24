@@ -2,26 +2,14 @@
  * Database Seed Script
  * Run with: npx tsx src/db/seed.ts
  *
- * Seeds the 4 houses required for the Balanced House Assignment system (FE-03).
+ * Seeds the 7 faculty houses and the super admins.
  * Must be run once after the initial `npm run db:push`.
  */
 import { db } from "./index";
 import { houses, users } from "./schema";
 import { eq } from "drizzle-orm";
 import { assertDestructiveAllowed } from "./guard";
-import { ALL_HOUSE_ROWS, FACULTY_HOUSE_NAMES } from "../lib/faculties";
-
-// All 16 (faculty × colour) houses. CAMT keeps the bare colour ids ('red'…) so
-// existing house_id foreign keys never move; other faculties use '<fac>-<colour>'.
-// `name` is the faculty's single themed house name (shared across its 4 colours);
-// colour stays a separate visual/balancing attribute.
-const HOUSES = ALL_HOUSE_ROWS.map(({ id, faculty, color }) => ({
-  id,
-  name: FACULTY_HOUSE_NAMES[faculty],
-  color: color.color,
-  faculty,
-  colorGroup: color.id,
-}));
+import { HOUSES } from "../lib/faculties";
 
 // Super admins come from SUPER_ADMIN_EMAILS (comma-separated) — the same env var
 // src/auth.ts uses to auto-promote on sign-in. Never hardcode addresses here.
@@ -44,12 +32,12 @@ async function seed() {
         color: house.color,
         points: 0,
         faculty: house.faculty,
-        colorGroup: house.colorGroup,
+        colorGroup: house.id,
       })
       .onConflictDoUpdate({
         target: houses.id,
         // Never overwrite points on re-seed; only keep display/grouping in sync.
-        set: { name: house.name, color: house.color, faculty: house.faculty, colorGroup: house.colorGroup }
+        set: { name: house.name, color: house.color, faculty: house.faculty, colorGroup: house.id }
       });
     console.log(`  ✅ House: ${house.faculty} / ${house.name}`);
   }

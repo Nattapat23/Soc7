@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { NextResponse } from "next/server";
+import { HOUSE_IDS } from "@/lib/faculties";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 
 export async function GET() {
@@ -12,18 +13,17 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Returns all 16 (faculty × colour) houses so the admin can target a specific
-    // faculty's colour house for point adjustments. Ordered for a stable UI.
+    // The 7 faculty houses, ordered for a stable UI (retired rows are hidden).
     const list = await db.query.houses.findMany({
+      where: (houses, { inArray }) => inArray(houses.id, HOUSE_IDS),
       columns: {
         id: true,
         name: true,
         color: true,
         points: true,
         faculty: true,
-        colorGroup: true,
       },
-      orderBy: (houses, { asc }) => [asc(houses.faculty), asc(houses.colorGroup)],
+      orderBy: (houses, { asc }) => [asc(houses.faculty)],
     });
 
     return NextResponse.json(list);

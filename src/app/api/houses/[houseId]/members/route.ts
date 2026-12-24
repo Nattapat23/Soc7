@@ -1,9 +1,8 @@
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { houses, users } from "@/db/schema";
-import { houseIdFromParam } from "@/lib/houses";
-import { COLORS, colorGroupOfHouseId } from "@/lib/faculties";
-import { and, eq, inArray } from "drizzle-orm";
+import { houseById, houseForFaculty } from "@/lib/faculties";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 
@@ -12,11 +11,8 @@ export async function GET(
   { params }: { params: Promise<{ houseId: string }> }
 ) {
   try {
-    // The URL carries a colour slug ("mom"); resolve it to a colour group ("red").
-    // Houses are now per-faculty, but a colour is "one house" here — the roster spans
-    // every faculty's house of that colour.
-    const colorGroup = colorGroupOfHouseId(houseIdFromParam((await params).houseId));
-    if (!colorGroup) {
+    const meta = houseById((await params).houseId);
+    if (!meta) {
       return NextResponse.json({ error: "House not found" }, { status: 404 });
     }
 
@@ -26,50 +22,36 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Members are visible only to students of that same colour house. Read the
-    // viewer's CURRENT house from the DB rather than the session token — houses are
-    // assigned at first check-in now, so a freshly-assigned student's token can be
-    // stale. The URL is guessable, so this guard is what enforces "own house only".
+    // Members are visible only to students of that same house. Read the viewer from
+    // the DB rather than the session token, which can be stale. The URL is guessable,
+    // so this guard is what enforces "own house only".
     const viewer = await db.query.users.findFirst({
       where: eq(users.id, session.user.id),
-      columns: { houseId: true },
+      columns: { houseId: true, faculty: true },
     });
     const isAdmin = ["super_admin", "admin", "registration", "organizer"].includes(session.user.role || "")
       || isGlobalRegistrationPosition(effectiveRoles(session.user.role, session.user.roles), session.user.smoPosition, session.user.anusmoPosition);
-    if (!isAdmin && colorGroupOfHouseId(viewer?.houseId) !== colorGroup) {
+    const viewerHouse = houseById(viewer?.houseId) ?? houseForFaculty(viewer?.faculty);
+    if (!isAdmin && viewerHouse?.id !== meta.id) {
       return NextResponse.json(
         { error: "Forbidden: you can only view your own house" },
         { status: 403 }
       );
     }
 
-    // All faculty houses that make up this colour, then their combined roster.
-    const colorHouses = await db.query.houses.findMany({
-      where: eq(houses.colorGroup, colorGroup),
-      columns: { id: true, points: true },
+    const row = await db.query.houses.findFirst({
+      where: eq(houses.id, meta.id),
+      columns: { points: true },
     });
-    const houseIds = colorHouses.map((h) => h.id);
-    if (houseIds.length === 0) {
-      return NextResponse.json({ error: "House not found" }, { status: 404 });
-    }
-
-    const meta = COLORS.find((c) => c.id === colorGroup)!;
-    const house = {
-      id: colorGroup,
-      name: meta.name,
-      color: meta.color,
-      points: colorHouses.reduce((sum, h) => sum + h.points, 0),
-    };
+    const house = { id: meta.id, name: meta.name, color: meta.color, points: row?.points ?? 0 };
 
     const members = await db.query.users.findMany({
-      where: and(inArray(users.houseId, houseIds), eq(users.profileCompleted, true)),
+      where: and(eq(users.houseId, meta.id), eq(users.profileCompleted, true)),
       columns: {
         id: true,
         name: true,
         nickname: true,
         points: true,
-        // Faculty lets the client group/badge the combined roster.
-        faculty: true,
       },
       // Deterministic tie-break: equal points sort by id so rows don't shuffle
       // between refreshes (matches the leaderboard ordering).

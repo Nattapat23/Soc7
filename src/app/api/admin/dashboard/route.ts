@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { attendance, events, users, houses, scoreHistory } from "@/db/schema";
-import { and, count, desc, eq, gte, isNotNull, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNotNull, type SQL } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { csvCell } from "@/lib/csv";
 import { unstable_cache } from "next/cache";
@@ -9,7 +9,7 @@ import { AuditService, getClientIp } from "@/modules/audit/audit.service";
 import { captureException, logger } from "@/lib/logger";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 import { resolveFacultyViewScope, facultyRowCondition, type FacultyViewScope } from "@/lib/faculty-scope";
-import type { FacultyId } from "@/lib/faculties";
+import { HOUSE_IDS, type FacultyId } from "@/lib/faculties";
 
 // and(...) with possibly-undefined conditions, collapsing to a single
 // condition (or undefined for "no filter") instead of always wrapping in
@@ -112,14 +112,13 @@ const getHouseMemberCounts = unstable_cache(
         color: houses.color,
         points: houses.points,
         faculty: houses.faculty,
-        colorGroup: houses.colorGroup,
         members: count(users.id),
       })
       .from(houses)
       .leftJoin(users, eq(users.houseId, houses.id))
-      .where(facultyKey === "ALL" ? undefined : eq(houses.faculty, facultyKey))
+      .where(and(inArray(houses.id, HOUSE_IDS), facultyKey === "ALL" ? undefined : eq(houses.faculty, facultyKey)))
       .groupBy(houses.id),
-  ["admin-dashboard-house-members"],
+  ["admin-dashboard-faculty-house-members"],
   { revalidate: 15, tags: ["admin-dashboard-house-members"] },
 );
 
@@ -339,7 +338,6 @@ export async function GET(req: Request) {
         color: h.color,
         points: h.points ?? 0,
         faculty: h.faculty,
-        colorGroup: h.colorGroup,
         members: Number(h.members) ?? 0,
       })),
     });

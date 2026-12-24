@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { Megaphone, Save, Eye, EyeOff, Bold, Link2, AlertTriangle, Check } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { parseRichText } from "@/lib/rich-text";
-import { FACULTIES, DEFAULT_FACULTY, type FacultyId } from "@/lib/faculties";
+import { FACULTIES, type FacultyId } from "@/lib/faculties";
 
 interface AnnouncementEditorProps {
-  // super_admin (global scope): shows faculty tabs, may switch/edit all 4.
+  // super_admin (global scope): shows faculty tabs, may switch/edit all of them.
   isGlobal: boolean;
   // A faculty-scoped admin's own faculty (null if global, or if not yet
   // assigned — see src/lib/faculty-scope.ts).
@@ -16,7 +16,7 @@ interface AnnouncementEditorProps {
 
 export function AnnouncementEditor({ isGlobal, ownFaculty }: AnnouncementEditorProps) {
   const { t } = useLanguage();
-  const [faculty, setFaculty] = useState<FacultyId>(ownFaculty ?? DEFAULT_FACULTY);
+  const [faculty, setFaculty] = useState<FacultyId>(ownFaculty ?? FACULTIES[0].id);
   const [body, setBody] = useState("");
   const [enabled, setEnabled] = useState(true);
   const [loading, setLoading] = useState(true);

@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { FACULTY_IDS, facultyFromStudentId } from "@/lib/faculties";
+import { DEFAULT_FACULTY, FACULTY_IDS, facultyFromStudentId, houseForFaculty } from "@/lib/faculties";
 import { AuditService, getClientIp } from "@/modules/audit/audit.service";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 
@@ -126,7 +126,7 @@ export async function POST(req: Request) {
     // src/lib/faculties.ts facultyFromStudentId), not trusted from the client —
     // OnboardingClient.tsx already derives+locks it for UX, but a raw request
     // must not be able to submit a mismatched faculty and silently misroute
-    // into the wrong faculty's house-colour pool / admin scope (mirrors the
+    // into the wrong faculty's house / admin scope (mirrors the
     // PATCH handler below, which strips `faculty` entirely for non-admins).
     if (data.studentId) {
       const derivedFaculty = facultyFromStudentId(data.studentId);
@@ -146,18 +146,15 @@ export async function POST(req: Request) {
     }
 
     // 2. Update User in a transaction so the guard + PDPA audit write commit
-    // atomically. House is NO LONGER assigned here — a student is sorted into one
-    // of their faculty's colour houses at their FIRST CHECK-IN
-    // (ScannerService.ensureHouseAssigned). Onboarding only records their faculty.
-    // No advisory lock needed: unlike the house-balancing paths (which read
-    // "fewest members" then write), this is a plain guarded UPDATE — Postgres row
-    // locking already makes the WHERE profileCompleted=false race-safe on its own.
+    // atomically. The house follows directly from the faculty (one house each).
+    // Postgres row locking makes the WHERE profileCompleted=false race-safe.
     const updated = await db.transaction(async (tx) => {
       const [row] = await tx
         .update(users)
         .set({
           ...data,
-          faculty: data.faculty ?? "CAMT",
+          faculty: data.faculty ?? DEFAULT_FACULTY,
+          houseId: houseForFaculty(data.faculty)?.id ?? null,
           profileCompleted: true,
           updatedAt: new Date(),
         })

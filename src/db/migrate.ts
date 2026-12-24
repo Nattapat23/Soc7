@@ -7,6 +7,7 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
+import { HOUSES } from "../lib/faculties";
 
 async function migrate() {
   if (process.env.DB_TYPE === "pglite") {
@@ -1403,6 +1404,22 @@ async function migrate() {
     END $$
   `;
   console.log("  ✅ RLS enabled on all public tables (no policies → Data API sees nothing)");
+
+  // 7 faculty houses (one per faculty, named "<FACULTY> <COLOUR>") replacing the
+  // faculty×colour houses. ids, names and colours come from src/lib/faculties.ts.
+  // Upsert ⇒ idempotent; `points` is never overwritten. The 16 old rows are left in
+  // place (score_history references them) — the app only reads HOUSE_IDS. Must stay
+  // after the older rename step, which matches MASSCOM houses by faculty.
+  for (const h of HOUSES) {
+    await sql`
+      INSERT INTO houses (id, name, color, points, faculty, color_group)
+      VALUES (${h.id}, ${h.name}, ${h.color}, 0, ${h.faculty}, ${h.id})
+      ON CONFLICT (id) DO UPDATE
+      SET name = EXCLUDED.name, color = EXCLUDED.color,
+          faculty = EXCLUDED.faculty, color_group = EXCLUDED.color_group
+    `;
+  }
+  console.log("  ✅ 7 faculty houses");
 
   await sql.end();
   process.exit(0);

@@ -9,6 +9,7 @@ import {
   Plus, Sparkles, Trash2, Trophy, X, Zap,
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
+import { HOUSES, SWATCH_OUTLINE, houseById } from "@/lib/faculties";
 import {
   normalizeForm,
   serializeForm,
@@ -2015,19 +2016,7 @@ export function EventFormBuilderModal({ eventId, eventTitle, onClose, onChanged 
                     <div>
                       <h4 style={{ fontSize: 16, fontWeight: 900, marginBottom: 20, display: "inline-flex", alignItems: "center", gap: 6 }}><BarChart3 size={16} style={{ flexShrink: 0 }} /> {t.fbHouseSubmissionStandings || "House Submission Standings"}</h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {["red", "green", "yellow", "blue"].map(hId => {
-                          const houseColors: Record<string, string> = {
-                            red: "var(--red-house)",
-                            green: "var(--green-house)",
-                            yellow: "var(--yellow-house)",
-                            blue: "var(--blue-house)"
-                          };
-                          const houseNames: Record<string, string> = {
-                            red: t.colorRed || "Red",
-                            green: t.colorGreen || "Green",
-                            yellow: t.colorYellow || "Yellow",
-                            blue: t.colorBlue || "Blue"
-                          };
+                        {HOUSES.map(({ id: hId, name, color }) => {
                           const count = formStats?.[hId] || 0;
                           return (
                             <div 
@@ -2035,13 +2024,14 @@ export function EventFormBuilderModal({ eventId, eventTitle, onClose, onChanged 
                               style={{ 
                                 background: "var(--bg-elevated)", 
                                 border: `1px solid var(--border-subtle)`,
-                                borderTop: `5px solid ${houseColors[hId]}`,
+                                borderTop: `5px solid ${color}`,
+                                boxShadow: SWATCH_OUTLINE,
                                 borderRadius: 16, 
                                 padding: 20, 
                                 textAlign: "center" 
                               }}
                             >
-                              <p style={{ fontSize: 12, fontWeight: 800, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>{houseNames[hId]}</p>
+                              <p style={{ fontSize: 12, fontWeight: 800, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>{name}</p>
                               <p style={{ fontSize: 32, fontWeight: 900, color: "var(--text-primary)" }}>{count}</p>
                               <p style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>{t.fbSubmissionsCount || "submissions"}</p>
                             </div>
@@ -2093,7 +2083,8 @@ export function EventFormBuilderModal({ eventId, eventTitle, onClose, onChanged 
                                     width: 10,
                                     height: 10,
                                     borderRadius: "50%",
-                                    background: sub.houseId === "red" ? "var(--red-house)" : sub.houseId === "green" ? "var(--green-house)" : sub.houseId === "yellow" ? "var(--yellow-house)" : "var(--blue-house)"
+                                    background: houseById(sub.houseId)?.color ?? "var(--text-muted)",
+                                    boxShadow: SWATCH_OUTLINE
                                   }} />
                                   {sub.identityHidden ? (
                                     <span style={{ fontWeight: 800, fontSize: 15, fontStyle: "italic", color: "var(--text-muted)", display: "inline-flex", alignItems: "center", gap: 6 }}>

@@ -1,0 +1,72 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+// Onboarding → house → leaderboard/roster for the 7 faculty houses, on in-memory PGlite.
+let mockSession: unknown = null;
+vi.mock("@/auth", () => ({ auth: async () => mockSession }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {}, unstable_cache: (fn: unknown) => fn }));
+
+import { db } from "@/db";
+import * as schema from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { HOUSES } from "@/lib/faculties";
+import { POST as onboard } from "@/app/api/profile/route";
+import { GET as getMembers } from "@/app/api/houses/[houseId]/members/route";
+import { HousesService } from "@/modules/houses/houses.service";
+
+const { users, houses } = schema;
+const login = (id: string) => { mockSession = { user: { id, role: "student", roles: ["student"] } }; };
+const submit = (studentId: string, extra = {}) =>
+  onboard(new Request("http://test/api/profile", { method: "POST", body: JSON.stringify({ name: "Test", studentId, ...extra }) }));
+const members = (houseId: string) =>
+  getMembers(new Request("http://test"), { params: Promise.resolve({ houseId }) });
+
+beforeAll(async () => {
+  const { pushSchema } = await import("drizzle-kit/api");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- drizzle-kit's api typing wants its own db type
+  const { apply } = await pushSchema(schema, db as any);
+  await apply();
+  await db.insert(houses).values([
+    ...HOUSES.map((h) => ({ id: h.id, name: h.name, color: h.color, faculty: h.faculty, colorGroup: h.id })),
+    { id: "masscom-red", name: "MASSFENRIR", points: 999, faculty: "MASSCOM", colorGroup: "red" },
+  ]);
+}, 60_000);
+
+describe("7 faculty houses", () => {
+  it.each([
+    ["690110001", "HUMAN", "human"],
+    ["690410001", "SOC", "soc"],
+    ["691510001", "ACCBA", "accba"],
+    ["691610001", "ECON", "econ"],
+    ["691810001", "MASSCOM", "masscom"],
+    ["691910001", "POLSCI", "polsci"],
+    ["692010001", "LAW", "law"],
+  ])("onboards %s into %s, ignoring a client-sent faculty", async (studentId, faculty, houseId) => {
+    await db.insert(users).values({ id: studentId, name: "Test", email: `${studentId}@test.local` });
+    login(studentId);
+    expect((await submit(studentId, { faculty: "CAMT" })).status).toBe(200);
+    const row = await db.query.users.findFirst({ where: eq(users.id, studentId) });
+    expect(row).toMatchObject({ faculty, houseId, profileCompleted: true });
+  });
+
+  it("rejects a student id from a non-participating faculty", async () => {
+    await db.insert(users).values({ id: "camt", name: "Test", email: "camt@test.local" });
+    login("camt");
+    expect((await submit("692110001")).status).toBe(400);
+  });
+
+  it("ranks exactly the 7 houses and ignores retired rows", async () => {
+    await db.update(houses).set({ points: 5 }).where(eq(houses.id, "law"));
+    const board = await HousesService.getLeaderboard();
+    expect(board).toHaveLength(7);
+    expect(board[0]).toMatchObject({ id: "law", name: "LAW PURPLE", points: 5 });
+  });
+
+  it("shows a roster only to that house's own students", async () => {
+    login("691810001");
+    const own = await members("masscom");
+    expect(own.status).toBe(200);
+    expect((await own.json()).members.map((m: { id: string }) => m.id)).toEqual(["691810001"]);
+    expect((await members("law")).status).toBe(403);
+    expect((await members("masscom-red")).status).toBe(404);
+  });
+});

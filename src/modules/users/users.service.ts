@@ -3,7 +3,7 @@ import { users } from "@/db/schema";
 import { and, eq, or, sql } from "drizzle-orm";
 import { verifyQrToken } from "@/lib/qr-token";
 import { getStaffBypassNickname } from "@/lib/staff-bypass";
-import { HousesService, HOUSE_BALANCE_LOCK_KEY } from "@/modules/houses/houses.service";
+import { DEFAULT_FACULTY } from "@/lib/faculties";
 
 export class UsersService {
   /**
@@ -53,50 +53,35 @@ export class UsersService {
   /**
    * Auto-provisions a staff account listed in the onboarding bypass list so it
    * never has to fill in the student onboarding form. Sets ONLY a nickname (no
-   * studentId/major/medical/PDPA data), the `staff` role, and a balanced house —
+   * studentId/major/medical/PDPA data), and the `staff` role —
    * then flips profileCompleted so proxy + onboarding stop redirecting them.
    *
    * Idempotent and race-safe: the update only fires while profileCompleted is
-   * still false (a WHERE guard), so concurrent first-visits can't double-assign a
-   * house or stomp data. Returns true when this call performed the provisioning,
+   * still false (a WHERE guard), so concurrent first-visits can't stomp
+   * data. Returns true when this call performed the provisioning,
    * false if the email isn't on the list or the account was already provisioned.
    */
   static async provisionStaffBypass(userId: string, email: string | null | undefined): Promise<boolean> {
     const nickname = getStaffBypassNickname(email);
     if (!nickname) return false;
 
-    // Balance staff among houses by STAFF count only (students are ignored), so
-    // staff spread evenly regardless of the much larger student population. Pick +
-    // update run ATOMICALLY under the SAME advisory lock the student onboarding
-    // uses, so concurrent first-visits (staff or students) can't both read the same
-    // least-full house and pile into it. The count runs in this tx too
-    // (pickBalancedHouseIdForStaff(tx)), so it's serialized, not just the write.
-    const updated = await db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(${HOUSE_BALANCE_LOCK_KEY})`);
-      const houseId = await HousesService.pickBalancedHouseIdForStaff("CAMT", tx);
-
-      return tx
-        .update(users)
-        .set({
-          // Initial state only: seed both name and nickname so they display as the
-          // nickname out of the box, carrying no real name / student profile. This
-          // is NOT permanent — a staff user can later open the dashboard profile
-          // editor (PATCH /api/profile) and fill in a real name/major/etc., after
-          // which they look like any filled-in profile. Their role stays `staff`
-          // and their house stays put regardless: PATCH and the onboarding POST
-          // never write role or houseId, so only an admin can change those.
-          name: nickname,
-          nickname,
-          role: "staff",
-          roles: ["staff"],
-          faculty: "CAMT",
-          houseId,
-          profileCompleted: true,
-          updatedAt: new Date(),
-        })
-        .where(and(eq(users.id, userId), eq(users.profileCompleted, false)))
-        .returning({ id: users.id });
-    });
+    // Staff on the bypass list belong to no participating faculty, so they get no house.
+    const updated = await db
+      .update(users)
+      .set({
+        // Initial state only: seed both name and nickname so they display as the
+        // nickname out of the box. A staff user can later fill in a real profile
+        // (PATCH /api/profile); role and house stay admin-only.
+        name: nickname,
+        nickname,
+        role: "staff",
+        roles: ["staff"],
+        faculty: DEFAULT_FACULTY,
+        profileCompleted: true,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(users.id, userId), eq(users.profileCompleted, false)))
+      .returning({ id: users.id });
 
     return updated.length > 0;
   }

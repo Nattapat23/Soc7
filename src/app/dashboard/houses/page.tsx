@@ -16,8 +16,7 @@ import {
   ChevronRight,
   ChevronRight as ArrowRight
 } from "lucide-react";
-import { houseSlug } from "@/lib/houses";
-import { colorGroupOfHouseId } from "@/lib/faculties";
+import { houseById, houseForFaculty, readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
 import { StudentNav } from "@/components/layout/StudentNav";
 
 // Shared LINE group everyone joins (same group on both rankings tabs and every
@@ -87,22 +86,6 @@ export default function HousesPage() {
   // screen instead of leaving the page stuck on the spinner forever.
   const [error, setError] = useState(false);
   const [myStanding, setMyStanding] = useState<{ points: number; rank: number | null; total: number } | null>(null);
-
-  // Only the rolled-up colour leaderboard (houses/podium/"Your House") is a colour
-  // entity — translate those via the colorRed/colorGreen/colorYellow/colorBlue i18n
-  // keys (same convention as DashboardClient.tsx/id/page.tsx's COLOR_LABEL_KEY).
-  // Individual students and per-house rosters belong to a real per-faculty house
-  // (its themed name, e.g. "Ashkayn") and must be shown as-is, not colour-translated.
-  const COLOR_LABEL_KEY: Record<string, string> = {
-    red: "colorRed",
-    green: "colorGreen",
-    yellow: "colorYellow",
-    blue: "colorBlue",
-  };
-  const getColorHouseName = (colorId: string): string => {
-    const labelKey = COLOR_LABEL_KEY[colorId.toLowerCase()];
-    return (labelKey && (t as Record<string, string>)[labelKey]) || colorId;
-  };
 
   const translateActivityReason = (reason: string) => {
     if (!reason) return "";
@@ -298,18 +281,12 @@ export default function HousesPage() {
 
   const maxPoints = Math.max(...houses.map(h => h.points), 1);
 
-  // The student's own colour house and its rank within the (points-sorted)
-  // standings — surfaced as a dedicated "Your House" card so it has real presence
-  // instead of being a cramped badge inside a list row. myHouseId is the student's
-  // real per-faculty house id (bare colour for CAMT, "<faculty>-<colour>" for the
-  // other 3 faculties per houseRowId) — resolve to its colour GROUP before matching
-  // against `houses` (the 4 rolled-up colour rows), or non-CAMT students would never
-  // match and this card would silently never render for them.
-  const myColorGroup = colorGroupOfHouseId(myHouseId);
-  const myHouseIndex = myColorGroup ? houses.findIndex(h => h.id === myColorGroup) : -1;
+  // The student's own house and its rank within the (points-sorted) standings —
+  // surfaced as a dedicated "Your House" card.
+  const myHouseKey = (houseById(myHouseId) ?? houseForFaculty(session?.user?.faculty))?.id;
+  const myHouseIndex = houses.findIndex(h => h.id === myHouseKey);
   const myHouse = myHouseIndex >= 0 ? houses[myHouseIndex] : null;
   const myHouseRank = myHouseIndex >= 0 ? myHouseIndex + 1 : null;
-  const myHouseName = myHouse ? getColorHouseName(myHouse.id) : "";
 
   // Individual pagination calculations
   const itemsPerPage = 10;
@@ -404,12 +381,9 @@ export default function HousesPage() {
               
               {/* 2nd Place */}
               {houses[1] && (
-                <div className="podium-card second-place" style={{ borderBottom: `8px solid ${houses[1].color}` }}>
+                <div className="podium-card second-place" style={{ borderBottom: `8px solid ${houses[1].color}`, outline: "1px solid rgba(0,0,0,0.12)" }}>
                   <div className="podium-rank-badge rank-second">2</div>
-                  <div className="podium-avatar" style={{ background: `${houses[1].color}10`, color: houses[1].color }}>
-                    <Trophy size={28} />
-                  </div>
-                  <h3 className="podium-name">{getColorHouseName(houses[1].id)}</h3>
+                  <h3 className="podium-name house-name">{houses[1].name}</h3>
                   <div className="podium-points">
                     <span className="points-num">{houses[1].points}</span>
                     <span className="points-unit">{t.points}</span>
@@ -419,15 +393,12 @@ export default function HousesPage() {
  
               {/* 1st Place */}
               {houses[0] && (
-                <div className="podium-card first-place" style={{ borderBottom: `8px solid ${houses[0].color}` }}>
+                <div className="podium-card first-place" style={{ borderBottom: `8px solid ${houses[0].color}`, outline: "1px solid rgba(0,0,0,0.12)" }}>
                   <div className="crown-floating">
                     <Crown size={32} fill="#fbbf24" strokeWidth={1.5} />
                   </div>
                   <div className="podium-rank-badge rank-first">1</div>
-                  <div className="podium-avatar" style={{ background: `${houses[0].color}10`, color: houses[0].color, boxShadow: `0 10px 25px ${houses[0].color}25` }}>
-                    <Trophy size={36} />
-                  </div>
-                  <h3 className="podium-name">{getColorHouseName(houses[0].id)}</h3>
+                  <h3 className="podium-name house-name">{houses[0].name}</h3>
                   <div className="podium-points">
                     <span className="points-num highlight-points">{houses[0].points}</span>
                     <span className="points-unit">{t.points}</span>
@@ -437,12 +408,9 @@ export default function HousesPage() {
  
               {/* 3rd Place */}
               {houses[2] && (
-                <div className="podium-card third-place" style={{ borderBottom: `8px solid ${houses[2].color}` }}>
+                <div className="podium-card third-place" style={{ borderBottom: `8px solid ${houses[2].color}`, outline: "1px solid rgba(0,0,0,0.12)" }}>
                   <div className="podium-rank-badge rank-third">3</div>
-                  <div className="podium-avatar" style={{ background: `${houses[2].color}10`, color: houses[2].color }}>
-                    <Trophy size={24} />
-                  </div>
-                  <h3 className="podium-name">{getColorHouseName(houses[2].id)}</h3>
+                  <h3 className="podium-name house-name">{houses[2].name}</h3>
                   <div className="podium-points">
                     <span className="points-num">{houses[2].points}</span>
                     <span className="points-unit">{t.points}</span>
@@ -463,17 +431,14 @@ export default function HousesPage() {
                 the call-to-action reads clearly instead of being lost in the list. */}
             {myHouse && (
               <Link
-                href={`/dashboard/houses/${houseSlug(myHouse.id)}`}
+                href={`/dashboard/houses/${myHouse.id}`}
                 className="my-house-card"
-                style={{ ["--house-color" as string]: myHouse.color }}
+                style={{ ["--house-color" as string]: readableColor(myHouse.color) }}
               >
                 <span className="mh-accent" />
-                <div className="mh-avatar">
-                  <Trophy size={28} />
-                </div>
                 <div className="mh-info">
                   <span className="mh-eyebrow">{t.yourHouse}</span>
-                  <span className="mh-name">{myHouseName}</span>
+                  <span className="mh-name">{myHouse.name}</span>
                   <div className="mh-meta">
                     {myHouseRank && (
                       <span className="mh-rank-chip">#{myHouseRank}</span>
@@ -491,24 +456,20 @@ export default function HousesPage() {
             <h2 style={{ fontSize: 20, fontWeight: 900, marginBottom: 24 }}>Full Standings</h2>
             <div className="standings-list">
               {houses.map((h, idx) => {
-                const isMyHouse = h.id === myColorGroup;
-                const houseName = getColorHouseName(h.id);
+                const isMyHouse = h.id === myHouseKey;
                 return (
                   <div className={`standings-row${isMyHouse ? " is-my-house" : ""}`} key={h.id}>
                     <div className={`standings-rank rank-${idx + 1}`}>
                       {idx + 1}
                     </div>
-                    <div className="standings-avatar" style={{ background: `${h.color}10`, color: h.color }}>
-                      <Trophy size={18} />
-                    </div>
                     <div className="standings-info">
-                      <span className="standings-name">{houseName}</span>
-                      <span className="standings-subtitle" style={{ color: h.color }}>
-                        {houseName}{lang === "th" ? "" : " House"}
+                      <span className="standings-name">
+                        <span aria-hidden style={{ display: "inline-block", width: 12, height: 12, borderRadius: "50%", marginRight: 8, background: h.color, boxShadow: SWATCH_OUTLINE }} />
+                        {h.name}
                       </span>
                     </div>
                     <div className="standings-progress-container">
-                      <div className="standings-progress-bar" style={{ width: `${(h.points / maxPoints) * 100}%`, background: h.color }} />
+                      <div className="standings-progress-bar" style={{ width: `${(h.points / maxPoints) * 100}%`, background: h.color, boxShadow: SWATCH_OUTLINE }} />
                     </div>
                     <div className="standings-points">
                       <span className="points-value">{h.points}</span>
@@ -534,7 +495,7 @@ export default function HousesPage() {
               {topThreeIndividuals[1] && (
                 <div className="podium-card second-place" style={{ borderBottom: `8px solid ${topThreeIndividuals[1].house?.color || "var(--accent-primary)"}` }}>
                   <div className="podium-rank-badge rank-second">2</div>
-                  <div className="podium-avatar" style={{ background: `${topThreeIndividuals[1].house?.color || "#6366f1"}10`, color: topThreeIndividuals[1].house?.color || "var(--accent-primary)" }}>
+                  <div className="podium-avatar" style={{ background: `${topThreeIndividuals[1].house?.color || "#6366f1"}10`, color: readableColor(topThreeIndividuals[1].house?.color || "var(--accent-primary)") }}>
                     <Trophy size={28} />
                   </div>
                   <h3 className="podium-name" style={{ textAlign: "center" }}>
@@ -545,7 +506,7 @@ export default function HousesPage() {
                       </span>
                     )}
                   </h3>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: topThreeIndividuals[1].house?.color || "var(--text-muted)", marginTop: -4 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: readableColor(topThreeIndividuals[1].house?.color || "var(--text-muted)"), marginTop: -4 }}>
                     {topThreeIndividuals[1].house?.name || t.unassigned}
                   </div>
                   <div className="podium-points">
@@ -562,7 +523,7 @@ export default function HousesPage() {
                     <Crown size={32} fill="#fbbf24" strokeWidth={1.5} />
                   </div>
                   <div className="podium-rank-badge rank-first">1</div>
-                  <div className="podium-avatar" style={{ background: `${topThreeIndividuals[0].house?.color || "#6366f1"}10`, color: topThreeIndividuals[0].house?.color || "var(--accent-primary)", boxShadow: `0 10px 25px ${topThreeIndividuals[0].house?.color || "#6366f1"}25` }}>
+                  <div className="podium-avatar" style={{ background: `${topThreeIndividuals[0].house?.color || "#6366f1"}10`, color: readableColor(topThreeIndividuals[0].house?.color || "var(--accent-primary)"), boxShadow: `0 10px 25px ${topThreeIndividuals[0].house?.color || "#6366f1"}25` }}>
                     <Trophy size={36} />
                   </div>
                   <h3 className="podium-name" style={{ textAlign: "center" }}>
@@ -573,7 +534,7 @@ export default function HousesPage() {
                       </span>
                     )}
                   </h3>
-                  <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: topThreeIndividuals[0].house?.color || "var(--text-muted)", marginTop: -4 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: readableColor(topThreeIndividuals[0].house?.color || "var(--text-muted)"), marginTop: -4 }}>
                     {topThreeIndividuals[0].house?.name || t.unassigned}
                   </div>
                   <div className="podium-points">
@@ -587,7 +548,7 @@ export default function HousesPage() {
               {topThreeIndividuals[2] && (
                 <div className="podium-card third-place" style={{ borderBottom: `8px solid ${topThreeIndividuals[2].house?.color || "var(--accent-primary)"}` }}>
                   <div className="podium-rank-badge rank-third">3</div>
-                  <div className="podium-avatar" style={{ background: `${topThreeIndividuals[2].house?.color || "#6366f1"}10`, color: topThreeIndividuals[2].house?.color || "var(--accent-primary)" }}>
+                  <div className="podium-avatar" style={{ background: `${topThreeIndividuals[2].house?.color || "#6366f1"}10`, color: readableColor(topThreeIndividuals[2].house?.color || "var(--accent-primary)") }}>
                     <Trophy size={24} />
                   </div>
                   <h3 className="podium-name" style={{ textAlign: "center" }}>
@@ -598,7 +559,7 @@ export default function HousesPage() {
                       </span>
                     )}
                   </h3>
-                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: topThreeIndividuals[2].house?.color || "var(--text-muted)", marginTop: -4 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: readableColor(topThreeIndividuals[2].house?.color || "var(--text-muted)"), marginTop: -4 }}>
                     {topThreeIndividuals[2].house?.name || t.unassigned}
                   </div>
                   <div className="podium-points">
@@ -656,7 +617,7 @@ export default function HousesPage() {
               {paginatedIndividuals.map((ind, idx) => {
                 const rank = startIndex + idx + 1;
                 const progressWidth = (ind.points / maxIndividualPoints) * 100;
-                const houseColor = ind.house?.color || "var(--border-subtle)";
+                const houseColor = readableColor(ind.house?.color || "var(--border-subtle)");
                 const houseName = ind.house?.name || t.unassigned;
                 const isMe = ind.id === myId;
 
@@ -674,7 +635,7 @@ export default function HousesPage() {
                         {isMe && <span className="you-badge">{lang === "th" ? "คุณ" : "YOU"}</span>}
                       </span>
                       <span className="standings-subtitle" style={{ color: houseColor || "var(--text-muted)" }}>
-                        {houseName}{ind.houseId && lang !== "th" ? " House" : ""}
+                        {houseName}
                       </span>
                     </div>
                     <div className="standings-progress-container" style={{ flex: 3 }}>
@@ -891,6 +852,12 @@ export default function HousesPage() {
           height: 76px;
           border-radius: 24px;
         }
+        /* House cards carry no picture: clear the corner rank badge instead. */
+        .house-name {
+          margin-top: 28px !important;
+          text-align: center;
+          line-height: 1.2;
+        }
         .podium-name {
           font-size: 18px;
           font-weight: 800;
@@ -1014,17 +981,6 @@ export default function HousesPage() {
           width: 6px;
           height: 100%;
           background: var(--house-color);
-        }
-        .mh-avatar {
-          width: 64px;
-          height: 64px;
-          border-radius: 20px;
-          flex-shrink: 0;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: color-mix(in srgb, var(--house-color) 12%, transparent);
-          color: var(--house-color);
         }
         .mh-info {
           display: flex;
@@ -1360,11 +1316,6 @@ export default function HousesPage() {
             flex-wrap: wrap;
             gap: 14px;
             padding: 16px 18px;
-          }
-          .mh-avatar {
-            width: 52px;
-            height: 52px;
-            border-radius: 16px;
           }
           .mh-name {
             font-size: 19px;

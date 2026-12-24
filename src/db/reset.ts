@@ -16,13 +16,7 @@ import {
 } from "./schema";
 import { sql } from "drizzle-orm";
 import { assertDestructiveAllowed } from "./guard";
-
-const HOUSES = [
-  { id: "red",    name: "Mom",   color: "#ef4444" },
-  { id: "green",  name: "To",      color: "#14b8a6" },
-  { id: "yellow", name: "Luang",  color: "#f59e0b" },
-  { id: "blue",   name: "Makon", color: "#6366f1" },
-];
+import { HOUSES } from "../lib/faculties";
 
 async function reset() {
   assertDestructiveAllowed("db:reset (DELETES ALL DATA)");
@@ -48,7 +42,9 @@ async function reset() {
         id: house.id, 
         name: house.name, 
         color: house.color, 
-        points: 0 
+        points: 0,
+        faculty: house.faculty,
+        colorGroup: house.id,
       });
       console.log(`    ✅ House: ${house.name}`);
     }

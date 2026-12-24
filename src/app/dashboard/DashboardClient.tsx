@@ -56,21 +56,8 @@ import { QuickProfileModal } from "@/components/QuickProfileModal";
 import { useNotifications } from "@/lib/useNotifications";
 import { useRouter } from "next/navigation";
 import { NO_SHOW_STRIKE_THRESHOLD } from "@/lib/strikes";
-import {
-  colorGroupOfHouseId,
-  COLORS,
-  facultyHouseName,
-  facultyAccentColor,
-  normalizeFaculty,
-  type ColorId,
-} from "@/lib/faculties";
+import { houseById, houseForFaculty, normalizeFaculty, readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
 
-const COLOR_LABEL_KEY: Record<ColorId, string> = {
-  red: "colorRed",
-  green: "colorGreen",
-  yellow: "colorYellow",
-  blue: "colorBlue",
-};
 
 type Event = {
   id: string;
@@ -734,21 +721,14 @@ export default function DashboardClient({ initialSession }: { initialSession: Se
   }
 
   const user = session?.user;
-  const houseId = user?.houseId ?? null;
-  // Every faculty now has ONE themed house name shared across its 4 colours
-  // (e.g. every CAMT student's house is "Ashkayn") — that's fixed and known
-  // right away, independent of assignment. Colour is the only thing that's
-  // actually "unassigned" until first check-in (ScannerService.ensureHouseAssigned).
-  const userFaculty = normalizeFaculty(user?.faculty);
-  const myHouseName = facultyHouseName(userFaculty);
-  const myHouseAccentColor = facultyAccentColor(userFaculty);
-  const assignedColorGroup = colorGroupOfHouseId(houseId);
-  const houseInfo = assignedColorGroup
-    ? {
-        name: (t as Record<string, string>)[COLOR_LABEL_KEY[assignedColorGroup]] || assignedColorGroup,
-        color: COLORS.find((c) => c.id === assignedColorGroup)?.color || "var(--text-muted)",
-      }
-    : { name: t.unassigned, color: "var(--text-muted)" };
+  // One house per faculty, so it is known as soon as the faculty is.
+  const myHouse = houseById(user?.houseId) ?? houseForFaculty(user?.faculty);
+  const houseId = myHouse?.id ?? null;
+  const houseInfo = {
+    name: myHouse?.name ?? t.unassigned,
+    color: myHouse?.color ?? "#a1a1aa",
+    textColor: myHouse ? readableColor(myHouse.color) : "var(--text-muted)",
+  };
 
   // The event whose preview modal is open, derived from the URL-backed id. Resolves
   // once the events list has loaded; if the id isn't found (bad/stale link) the modal
@@ -928,13 +908,13 @@ export default function DashboardClient({ initialSession }: { initialSession: Se
                 background: "rgba(255,255,255,0.6)"
               }}
             >
-              <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: myHouseAccentColor, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                <Trophy size={12} />
-                {myHouseName}
+              <p style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.05em", textTransform: "uppercase", color: "var(--text-muted)" }}>
+                {t.yourHouse}
               </p>
-              <p style={{ fontSize: 32, fontWeight: 900, color: houseInfo.color, filter: "brightness(0.8)" }}>
-                {houseInfo.name.toUpperCase()}
+              <p style={{ fontSize: 28, fontWeight: 900, lineHeight: 1.15, color: houseInfo.textColor }}>
+                {houseInfo.name}
               </p>
+              <span aria-hidden style={{ height: 8, borderRadius: 99, background: houseInfo.color, boxShadow: SWATCH_OUTLINE }} />
             </div>
           )}
         </section>
@@ -1721,11 +1701,11 @@ export default function DashboardClient({ initialSession }: { initialSession: Se
                               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                                  <span style={{ fontSize: 12, fontWeight: 900, color: idx === 0 ? "#fbbf24" : "var(--text-muted)", width: 14 }}>{idx + 1}</span>
                                  <span style={{ fontSize: 14, fontWeight: 800, color: "var(--text-primary)" }}>
-                                    {(t as Record<string, string>)[COLOR_LABEL_KEY[h.id as ColorId]] || h.name}
+                                    {h.name}
                                   </span>
-                                 {isUserHouse && <span style={{ fontSize: 9, fontWeight: 900, background: h.color, color: "#fff", padding: "2px 6px", borderRadius: 6 }}>YOU</span>}
+                                 {isUserHouse && <span style={{ fontSize: 9, fontWeight: 900, background: readableColor(h.color), color: "#fff", padding: "2px 6px", borderRadius: 6 }}>YOU</span>}
                               </div>
-                              <span style={{ fontSize: 14, fontWeight: 900, color: h.color }}>{h.points || 0} <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)" }}>PTS</span></span>
+                              <span style={{ fontSize: 14, fontWeight: 900, color: readableColor(h.color) }}>{h.points || 0} <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)" }}>PTS</span></span>
                             </div>
                             
                             <div style={{ width: "100%", height: 6, background: "rgba(0,0,0,0.05)", borderRadius: 99 }}>
@@ -1734,7 +1714,7 @@ export default function DashboardClient({ initialSession }: { initialSession: Se
                                 height: "100%", 
                                 background: h.color, 
                                 borderRadius: 99,
-                                boxShadow: idx === 0 ? `0 0 10px ${h.color}40` : "none",
+                                boxShadow: SWATCH_OUTLINE,
                                 transition: "width 1s cubic-bezier(0.4, 0, 0.2, 1)"
                               }} />
                             </div>

@@ -285,7 +285,7 @@ const EMPTY_FORM = {
   // Only meaningful for a super_admin (global scope) picking which faculty a
   // new event belongs to — a faculty-scoped creator's own faculty is always
   // forced server-side, ignoring this field. See src/lib/faculty-scope.ts.
-  faculty: DEFAULT_FACULTY as string,
+  faculty: FACULTIES[0].id as string,
   title: "",
   description: "",
   location: "",

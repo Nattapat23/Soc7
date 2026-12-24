@@ -6,22 +6,12 @@ import { useSession } from "next-auth/react";
 import { Users, Trophy, ShieldAlert, Crown, MessageCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { StudentNav } from "@/components/layout/StudentNav";
+import { readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
 
 // Shared LINE group everyone joins (same group on the rankings page and every
 // house page).
 const LINE_GROUP_URL =
   "https://line.me/ti/g2/82BVV3y9-l4YuhV5uqFWNMY52Dqg42ZpvYYNFQ?utm_source=invitation&utm_medium=link_copy&utm_campaign=default";
-
-// This roster is always for one of the 4 shared colour houses (see
-// /api/houses/[houseId]/members, which resolves the URL slug to a colour group) —
-// translate via the colorRed/colorGreen/colorYellow/colorBlue i18n keys, same
-// convention as the leaderboard page and DashboardClient.tsx's COLOR_LABEL_KEY.
-const COLOR_LABEL_KEY: Record<string, string> = {
-  red: "colorRed",
-  green: "colorGreen",
-  yellow: "colorYellow",
-  blue: "colorBlue",
-};
 
 type House = { id: string; name: string; color: string; points: number };
 type Member = { id: string; name: string; nickname: string | null; points: number };
@@ -39,11 +29,6 @@ export default function HouseMembersPage() {
   const [loading, setLoading] = useState(true);
   // 403 → trying to view a house that isn't yours; anything else → generic failure.
   const [error, setError] = useState<"forbidden" | "other" | null>(null);
-
-  const getColorHouseName = (colorId: string): string => {
-    const labelKey = COLOR_LABEL_KEY[colorId.toLowerCase()];
-    return (labelKey && (t as Record<string, string>)[labelKey]) || colorId;
-  };
 
   useEffect(() => {
     const ac = new AbortController();
@@ -90,8 +75,8 @@ export default function HouseMembersPage() {
     );
   }
 
-  const color = house.color || "var(--accent-primary)";
-  const displayName = getColorHouseName(house.id);
+  // Text, borders and tints need the legible shade; the hero strip shows the official colour.
+  const color = readableColor(house.color);
   const maxPoints = Math.max(...members.map((m) => m.points), 1);
 
   // Pagination — 50 members per page. The top-3 podium only renders on page 1
@@ -123,12 +108,10 @@ export default function HouseMembersPage() {
           }}
         >
           <div className="hero-glow" style={{ background: color }} />
-          <div className="hero-avatar" style={{ background: `${color}14`, boxShadow: `0 16px 40px ${color}33` }}>
-            <Trophy size={48} style={{ color }} />
-          </div>
           <div className="hero-meta">
             <span className="hero-eyebrow" style={{ color }}>{t.houseMembers}</span>
-            <h1 className="hero-name">{displayName}</h1>
+            <h1 className="hero-name">{house.name}</h1>
+            <span aria-hidden style={{ display: "block", height: 10, maxWidth: 240, borderRadius: 99, background: house.color, boxShadow: SWATCH_OUTLINE, marginBottom: 14 }} />
             <div className="hero-stats">
               <span className="hero-chip" style={{ borderColor: `${color}40`, color }}>
                 <Users size={16} /> {members.length} {t.membersCount}
@@ -286,16 +269,6 @@ export default function HouseMembersPage() {
           filter: blur(80px);
           opacity: 0.18;
           pointer-events: none;
-        }
-        .hero-avatar {
-          width: 104px;
-          height: 104px;
-          border-radius: 28px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          z-index: 1;
         }
         .hero-meta { z-index: 1; min-width: 0; }
         .hero-eyebrow {
@@ -508,7 +481,6 @@ export default function HouseMembersPage() {
         @media (max-width: 640px) {
           .house-hero { flex-direction: column; text-align: center; padding: 28px 20px; gap: 16px; }
           .hero-stats { justify-content: center; }
-          .hero-avatar { width: 88px; height: 88px; }
           .podium-container { gap: 10px; padding: 24px 0 8px; }
           .podium-card { padding: 16px 10px; border-radius: 20px; }
           .first-place { min-height: 210px; }

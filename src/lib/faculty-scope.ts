@@ -3,7 +3,7 @@
 // view returns (students list, dashboard stats, event rosters, scanner),
 // not which events a president manages. Every non-super_admin role is
 // scoped to exactly one faculty (their own users.faculty); only super_admin
-// sees across all 4. See src/lib/faculties.ts for the FacultyId set.
+// sees across all of them. See src/lib/faculties.ts for the FacultyId set.
 
 import { and, eq, isNull, or, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";

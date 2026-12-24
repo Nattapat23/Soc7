@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { usePolling } from "@/lib/usePolling";
 import Link from "next/link";
+import { SWATCH_OUTLINE } from "@/lib/faculties";
 import {
   Users,
   Calendar,
@@ -25,28 +26,13 @@ type DashboardStats = {
     | { type: "checkin"; studentName: string; studentNickname: string; eventTitle: string; timestamp: string }
     | { type: "score"; houseId?: string; houseName: string; houseColor: string; delta: number; reason: string; timestamp: string }
   )[];
-  houses: { id: string; name: string; points: number; members: number; faculty?: string; colorGroup?: string }[];
-};
-
-const HOUSE_GRADIENT: Record<string, string> = {
-  red: "linear-gradient(135deg, #ef4444, #b91c1c)", // Red (Mom)
-  green: "linear-gradient(135deg, #22c55e, #15803d)", // Green (To)
-  yellow: "linear-gradient(135deg, #eab308, #a16207)", // Yellow (Luang)
-  blue: "linear-gradient(135deg, #3b82f6, #1d4ed8)", // Blue (Makon)
+  houses: { id: string; name: string; points: number; members: number; color?: string; faculty?: string }[];
 };
 
 export default function AdminDashboardOverview() {
   const { t, lang } = useLanguage();
   const [stats, setStats] = useState<DashboardStats | { error: string } | null>(null);
   const [exporting, setExporting] = useState(false);
-
-  // Each house now carries its own faculty-themed name (Ashkayn/MASSFENRIR/…,
-  // see migrate.ts step 83) rather than the old shared Mom/To/Luang/Makon colour
-  // names, so the name is displayed as-is; colour still comes from HOUSE_GRADIENT
-  // keyed off colorGroup. Faculty is prefixed to keep the 16 leaderboard rows
-  // unambiguous (e.g. "MASSCOM · MASSFENRIR").
-  const houseLabel = (h: { id: string; name: string; faculty?: string; colorGroup?: string }) =>
-    h.faculty ? `${h.faculty} · ${h.name}` : h.name;
 
   const translateActivityReason = (reason: string) => {
     if (!reason) return "";
@@ -400,7 +386,8 @@ export default function AdminDashboardOverview() {
                 >
                   <div style={{
                     height: 6,
-                    background: HOUSE_GRADIENT[house.colorGroup || house.id] || "var(--accent-primary)"
+                    background: house.color || "var(--accent-primary)",
+                    boxShadow: SWATCH_OUTLINE
                   }} />
 
                   <div style={{ padding: 24 }}>
@@ -410,7 +397,7 @@ export default function AdminDashboardOverview() {
                     </div>
 
                     <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 4 }}>
-                      {houseLabel(house)}
+                      {house.name}
                     </h3>
 
                     <div style={{ display: "flex", alignItems: "baseline", gap: 4, position: "relative" }}>
@@ -426,7 +413,7 @@ export default function AdminDashboardOverview() {
 
                       {/* Give Score Button Inline */}
                       <button
-                        onClick={() => setSelectedHouse({ id: house.id, label: houseLabel(house) })}
+                        onClick={() => setSelectedHouse({ id: house.id, label: house.name })}
                         style={{
                           width: 36,
                           height: 36,
@@ -443,7 +430,7 @@ export default function AdminDashboardOverview() {
                           flexShrink: 0
                         }}
                         title="Give points"
-                        aria-label={`Award points to ${houseLabel(house)}`}
+                        aria-label={`Award points to ${house.name}`}
                       >
                         <Plus size={18} />
                       </button>
@@ -453,7 +440,8 @@ export default function AdminDashboardOverview() {
                       <div style={{
                         width: `${(house.points / (sortedHouses[0].points || 1)) * 100}%`,
                         height: "100%",
-                        background: HOUSE_GRADIENT[house.colorGroup || house.id] || "var(--accent-primary)",
+                        background: house.color || "var(--accent-primary)",
+                        boxShadow: SWATCH_OUTLINE,
                         transition: "width 1s ease-out"
                       }} />
                     </div>

@@ -12,7 +12,7 @@ import { useLanguage } from "@/lib/LanguageContext";
 import { compressImageFile } from "@/lib/compress-image";
 import { useRouter } from "next/navigation";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
-import { FACULTIES, majorsForFaculty, facultyFromStudentId } from "@/lib/faculties";
+import { FACULTIES, PARTICIPATING_FACULTIES_LABEL, majorsForFaculty, facultyFromStudentId } from "@/lib/faculties";
 
 // Rich CAMT major labels; other faculties show their bare code.
 const MAJOR_LABELS: Record<string, string> = {
@@ -136,22 +136,13 @@ export default function ProfilePage() {
   }, []);
   const set = <K extends keyof typeof formData>(key: K, value: typeof formData[K]) => setFormData((p) => ({ ...p, [key]: value }));
 
-  const degreeDigit = formData.studentId.trim()[4];
-  const majorOptions: string[] =
-    degreeDigit === "3" ? ["SE", "KIM", "DTM"]
-    : degreeDigit === "5" ? ["KIM", "DTM"]
-    : ["ANI", "DG", "DII", "MMIT", "SE"];
-
   // Faculty is auto-derived from the (locked, server-set) student id rather than
   // picked from a dropdown — see src/lib/faculties.ts. null = no student id yet
-  // (e.g. staff) or a faculty code outside the 4 participating faculties.
+  // (e.g. staff) or a faculty code outside the 7 participating faculties.
   const derivedFaculty = facultyFromStudentId(formData.studentId);
 
-  // Faculty-scoped major list. CAMT keeps the existing degree-digit-aware list
-  // (undergrad SE/KIM/DTM by intake year vs the base ANI/DG/DII/MMIT/SE);
-  // other faculties use their (currently empty, pending real data) list from
-  // src/lib/faculties.ts.
-  const currentMajorOptions = derivedFaculty === "CAMT" ? majorOptions : majorsForFaculty(derivedFaculty);
+  // None of the 7 faculties has a major list yet, so the Major field stays hidden.
+  const currentMajorOptions = majorsForFaculty(derivedFaculty ?? formData.faculty);
 
   // Keep formData.faculty in sync with the derived value, and reset major to a
   // valid option when it changes (only relevant while the field is editable).
@@ -165,7 +156,7 @@ export default function ProfilePage() {
       set("major", currentMajorOptions[0] ?? "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [degreeDigit, derivedFaculty, isProfileCompleted]);
+  }, [derivedFaculty, isProfileCompleted]);
 
   const setEC = (idx: number, key: string, value: string) => {
     const contacts = [...formData.emergencyContacts] as EmergencyContact[];
@@ -602,11 +593,11 @@ export default function ProfilePage() {
                     manual dropdown; see src/lib/faculties.ts. Hidden until a
                     9-digit student id exists (e.g. staff accounts have none). */}
                 {formData.studentId.trim().length === 9 && (
-                  derivedFaculty ? (
+                  derivedFaculty || isProfileCompleted ? (
                     <div className="field col-span-8">
                       <label className="label">{t.faculty} (Locked)</label>
                       <div className="input" style={{ display: "flex", alignItems: "center", background: "var(--bg-elevated)", cursor: "not-allowed", opacity: 0.7 }}>
-                        {FACULTIES.find((f) => f.id === derivedFaculty)?.name ?? derivedFaculty}
+                        {FACULTIES.find((f) => f.id === derivedFaculty)?.name ?? formData.faculty}
                       </div>
                     </div>
                   ) : (
@@ -614,8 +605,8 @@ export default function ProfilePage() {
                       <span style={{ color: "#ef4444", fontSize: 12, fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
                         <AlertTriangle size={12} style={{ flexShrink: 0 }} />
                         {t.back === "กลับ"
-                          ? "รหัสนักศึกษานี้ไม่ตรงกับคณะที่เข้าร่วมกิจกรรม (CAMT / MASSCOM / ARCH / ARTS) กรุณาติดต่อเจ้าหน้าที่"
-                          : "This student ID's faculty isn't one of the participating faculties (CAMT / MASSCOM / ARCH / ARTS). Please contact staff."}
+                          ? `รหัสนักศึกษานี้ไม่ตรงกับคณะที่เข้าร่วมกิจกรรม (${PARTICIPATING_FACULTIES_LABEL}) กรุณาติดต่อเจ้าหน้าที่`
+                          : `This student ID's faculty isn't one of the participating faculties (${PARTICIPATING_FACULTIES_LABEL}). Please contact staff.`}
                       </span>
                     </div>
                   )

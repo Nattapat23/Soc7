@@ -4,11 +4,10 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { UsersService } from "../users/users.service";
 import { EventsService } from "./events.service";
 import { AuditService } from "../audit/audit.service";
-import { HousesService } from "../houses/houses.service";
 import { canGiveIndividualScore } from "@/lib/admin-access";
 import { awardIndividualPoints } from "@/lib/award-individual-points";
 import { matchesFacultyScope, facultyRowCondition, type FacultyViewScope } from "@/lib/faculty-scope";
-import type { FacultyId } from "@/lib/faculties";
+import { houseForFaculty, type FacultyId } from "@/lib/faculties";
 
 type ResolvedStudent = NonNullable<Awaited<ReturnType<typeof UsersService.resolveStudentByToken>>>;
 type DBTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -626,9 +625,9 @@ export class ScannerService {
   }
 
   /**
-   * Assigns a house at FIRST CHECK-IN (houses are no longer given at onboarding).
-   * If the student already has one, returns it unchanged. Otherwise picks the
-   * least-populated colour house WITHIN the student's faculty and persists it
+   * Ensures a student has their faculty's house by the time they check in
+   * (onboarding sets it; this covers accounts that predate the 7 faculty houses).
+   * If the student already has one, returns it unchanged. Otherwise persists it
    * race-safely (the WHERE house_id IS NULL guard means a concurrent scan can't
    * double-assign). Returns the house fields to surface in the scan result.
    */
@@ -643,7 +642,7 @@ export class ScannerService {
       };
     }
 
-    const houseId = await HousesService.pickBalancedHouseIdForFaculty(student.faculty);
+    const houseId = houseForFaculty(student.faculty)?.id;
     if (houseId) {
       await db
         .update(users)

@@ -6,7 +6,7 @@
  * Never run against production.
  *
  * Creates synthetic test data to verify per-faculty admin scoping:
- * - 2-3 fake students per faculty (CAMT, MASSCOM, ARCH, ARTS)
+ * - 2-3 fake students per faculty (the 7 + legacy CAMT)
  * - 1 admin per faculty with faculty assigned
  * - 1 registration staff per faculty with faculty assigned
  * - 1 admin with faculty=null (deny-safe path test — should see nothing)
@@ -19,10 +19,9 @@ import { db } from "./index";
 import { users, events, eventSessions, attendance } from "./schema";
 import { eq } from "drizzle-orm";
 import { assertDestructiveAllowed } from "./guard";
-import { FACULTY_IDS, houseRowId } from "../lib/faculties";
+import { FACULTY_IDS, houseForFaculty } from "../lib/faculties";
 
-const FACULTIES = FACULTY_IDS; // ["CAMT", "MASSCOM", "ARCH", "ARTS"]
-const COLORS = ["red", "green", "yellow", "blue"] as const;
+const FACULTIES = FACULTY_IDS;
 
 async function seed() {
   assertDestructiveAllowed("seed-faculty-scope-test (synthetic test users + cross-faculty event)");
@@ -39,7 +38,7 @@ async function seed() {
       const name = `${faculty} Test Student ${i}`;
 
       // Find a house for this student from their faculty
-      const houseId = houseRowId(faculty, COLORS[i % 4]);
+      const houseId = houseForFaculty(faculty)?.id ?? null;
 
       const existing = await db.query.users.findFirst({
         where: (u, { eq }) => eq(u.email, email),
@@ -171,12 +170,12 @@ async function seed() {
   // ============================================================================
   // This event itself now belongs to CAMT (events.faculty — see
   // src/lib/faculty-scope.ts): only a CAMT-scoped admin/registration staffer
-  // (or super_admin) can even open it at all — a MASSCOM/ARCH/ARTS admin gets
+  // (or super_admin) can even open it at all — any other faculty's admin gets
   // "Event not found" on /api/admin/events/[id]/attendance|export|report. The
-  // REGISTRATIONS below still deliberately span all 4 faculties, so once a
+  // REGISTRATIONS below still deliberately span every faculty, so once a
   // CAMT admin (or super_admin) IS let in, the roster itself still exercises
   // the older, independent attendee-row faculty filter (only CAMT attendees
-  // show up for a CAMT-scoped admin; super_admin sees all 4).
+  // show up for a CAMT-scoped admin; super_admin sees all).
   console.log("\n🎉 Creating cross-faculty test event...");
 
   // Event name and timing

@@ -5,17 +5,15 @@ import type { ShopCustomField, ShopCustomValue } from "@/lib/shop-custom-fields"
 import type { ShopDeliveryTier } from "@/lib/shop-delivery";
 
 export const houses = pgTable("houses", {
-  // Per-faculty house id, e.g. 'red' (legacy CAMT) or 'masscom-red'. The legacy
-  // CAMT rows keep their colour ids so existing house_id foreign keys never move.
+  // One live row per faculty ('masscom', 'law', … — HOUSES in src/lib/faculties.ts).
+  // Retired faculty×colour rows ('red', 'masscom-red', …) remain but are never read.
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   color: text("color").default("#6366f1"), // Hex color for display
   points: integer("points").notNull().default(0),
-  // Which faculty owns this house: 'CAMT' | 'MASSCOM' | 'ARCH' | 'ARTS'.
+  // Owning faculty (FacultyId in src/lib/faculties.ts).
   faculty: text("faculty").notNull().default("CAMT"),
-  // Rollup key shared across faculties: 'red' | 'green' | 'yellow' | 'blue'.
-  // The public leaderboard sums points by colorGroup so same-colour houses across
-  // faculties read as one house.
+  // Unused since the 7-faculty model (equals id on live rows); kept to avoid a DROP.
   colorGroup: text("color_group").notNull().default("red"),
 }, (table) => ([
   index("idx_houses_color_group").on(table.colorGroup),
@@ -85,7 +83,7 @@ export const users = pgTable("users", {
   // Profile specifics
   studentId: text("student_id").unique(),
   nickname: text("nickname"),
-  faculty: text("faculty"), // 'CAMT' | 'MASSCOM' | 'ARCH' | 'ARTS' (null treated as CAMT)
+  faculty: text("faculty"), // FacultyId in src/lib/faculties.ts (null treated as CAMT)
   major: text("major"), // faculty-specific major code (e.g. CAMT: ANI, DG, DII, MMIT, SE)
   // LEGACY/DEPRECATED: used to store a single SMO/club/major title shared across
   // all three contexts (club membership, major team, SMO/ANUSMO), which silently
@@ -651,7 +649,7 @@ export const announcements = pgTable("announcements", {
   id: uuid("id").defaultRandom().primaryKey(),
   body: text("body").notNull(),
   enabled: boolean("enabled").notNull().default(true),
-  // 'CAMT' | 'MASSCOM' | 'ARCH' | 'ARTS' (src/lib/faculties.ts) — which
+  // FacultyId (src/lib/faculties.ts) — which
   // faculty's dashboard shows this row. No fallback across faculties: a
   // faculty with no row simply shows no banner (see src/lib/faculty-scope.ts).
   faculty: text("faculty").notNull(),

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { NO_SHOW_STRIKE_THRESHOLD, RESET_STRIKES_ROLES } from "@/lib/strikes";
 import { POSITION_IDS, POSITION_I18N_KEY } from "@/lib/positions";
-import { houseDisplayName, FACULTIES } from "@/lib/faculties";
+import { FACULTIES, SWATCH_OUTLINE, readableColor } from "@/lib/faculties";
 
 // Roles whose faculty scope (see src/lib/faculty-scope.ts) actually gates
 // admin data access — the Faculty picker in the edit modal only appears for
@@ -271,7 +271,7 @@ export default function AdminStudentsDirectory() {
   const [sensitiveError, setSensitiveError] = useState<string | null>(null);
   const [resettingStrikesId, setResettingStrikesId] = useState<string | null>(null);
 
-  const [houses, setHouses] = useState<{ id: string; name: string; faculty?: string; colorGroup?: string }[]>([]);
+  const [houses, setHouses] = useState<{ id: string; name: string; color?: string; faculty?: string }[]>([]);
   const [clubs, setClubs] = useState<{ id: string; name: string; isArchived: boolean }[]>([]);
   const [houseFilter, setHouseFilter] = useState<string>("all");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -342,25 +342,9 @@ export default function AdminStudentsDirectory() {
     return fields.some(isMeaningful) || user.faintingHistory === true;
   };
 
-  // Each faculty's houses now share one themed name (e.g. every CAMT house is
-  // "Ashkayn") — looks the house up in the fetched list to recover its faculty
-  // for ids that only arrive as a bare id, and falls back to the row's own
-  // `name` (already faculty-named in the DB) if the faculty can't be resolved.
-  const getHouseName = (id: string, defaultName: string) => {
-    const h = houses.find(x => x.id === id);
-    return h?.faculty ? houseDisplayName(id) : defaultName;
-  };
-
   const houseOptions = [
     { value: "all", label: t.allHouses },
-    ...houses.map(h => {
-      const cg = h.colorGroup || h.id;
-      return {
-      value: h.id,
-      label: getHouseName(h.id, h.name),
-      color: cg === "red" ? "#ef4444" : cg === "blue" ? "#3b82f6" : cg === "green" ? "#10b981" : cg === "yellow" ? "#f59e0b" : "var(--accent-primary)"
-    };
-    })
+    ...houses.map(h => ({ value: h.id, label: h.name, color: readableColor(h.color) }))
   ];
 
   const roleOptions = [
@@ -433,14 +417,7 @@ export default function AdminStudentsDirectory() {
 
   const editHouseOptions = [
     { value: "", label: t.unassignedLabel, icon: <X size={16} className="text-muted" /> },
-    ...houses.map(h => {
-      const cg = h.colorGroup || h.id;
-      return {
-      value: h.id,
-      label: getHouseName(h.id, h.name),
-      color: cg === "red" ? "#ef4444" : cg === "blue" ? "#3b82f6" : cg === "green" ? "#10b981" : cg === "yellow" ? "#f59e0b" : "var(--accent-primary)"
-    };
-    })
+    ...houses.map(h => ({ value: h.id, label: h.name, color: readableColor(h.color) }))
   ];
 
   const filtered = students.filter(
@@ -748,9 +725,9 @@ export default function AdminStudentsDirectory() {
                               height: 12,
                               borderRadius: "50%",
                               background: s.house.color || "var(--accent-primary)",
-                              boxShadow: `0 0 10px ${s.house.color}44`
+                              boxShadow: SWATCH_OUTLINE
                             }} />
-                            <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: 14 }}>{getHouseName(s.house.id, s.house.name)}</span>
+                            <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: 14 }}>{s.house.name}</span>
                           </div>
                         ) : (
                           <span style={{ color: "var(--text-muted)", fontStyle: "italic", fontSize: 13 }}>Unassigned</span>
