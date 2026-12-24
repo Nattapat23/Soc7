@@ -19,7 +19,7 @@ import { db } from "./index";
 import { users, events, eventSessions, attendance } from "./schema";
 import { eq } from "drizzle-orm";
 import { assertDestructiveAllowed } from "./guard";
-import { FACULTY_IDS, houseForFaculty } from "../lib/faculties";
+import { FACULTY_IDS, HOUSES } from "../lib/faculties";
 
 const FACULTIES = FACULTY_IDS;
 
@@ -38,7 +38,7 @@ async function seed() {
       const name = `${faculty} Test Student ${i}`;
 
       // Find a house for this student from their faculty
-      const houseId = houseForFaculty(faculty)?.id ?? null;
+      const houseId = HOUSES.filter((h) => h.faculty === faculty)[i]?.id ?? null;
 
       const existing = await db.query.users.findFirst({
         where: (u, { eq }) => eq(u.email, email),

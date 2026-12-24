@@ -5,15 +5,15 @@ import type { ShopCustomField, ShopCustomValue } from "@/lib/shop-custom-fields"
 import type { ShopDeliveryTier } from "@/lib/shop-delivery";
 
 export const houses = pgTable("houses", {
-  // One live row per faculty ('masscom', 'law', … — HOUSES in src/lib/faculties.ts).
-  // Retired faculty×colour rows ('red', 'masscom-red', …) remain but are never read.
+  // One live row per faculty × colour ('masscom-red', … — HOUSES in src/lib/faculties.ts).
+  // Retired rows ('red', 'arch-red', 'masscom', …) remain but are never read.
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   color: text("color").default("#6366f1"), // Hex color for display
   points: integer("points").notNull().default(0),
   // Owning faculty (FacultyId in src/lib/faculties.ts).
   faculty: text("faculty").notNull().default("CAMT"),
-  // Unused since the 7-faculty model (equals id on live rows); kept to avoid a DROP.
+  // Rollup key shared across faculties: 'red' | 'green' | 'yellow' | 'blue'.
   colorGroup: text("color_group").notNull().default("red"),
 }, (table) => ([
   index("idx_houses_color_group").on(table.colorGroup),

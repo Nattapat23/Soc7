@@ -29,7 +29,7 @@ import { useQrToken } from "@/lib/useQrToken";
 import { useNotifications } from "@/lib/useNotifications";
 import { NotificationModal } from "@/components/NotificationModal";
 import { FormsDueBanner } from "@/components/FormsDueBanner";
-import { houseById, houseForFaculty, readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
+import { FACULTIES, colorLabel, houseById, readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
 
 
 interface HouseItem {
@@ -102,12 +102,15 @@ export default function DigitalIdPage() {
   }
 
   const user = session?.user;
-  // One house per faculty, so it is known as soon as the faculty is.
-  const myHouse = houseById(user?.houseId) ?? houseForFaculty(user?.faculty);
-  const houseId = myHouse?.id ?? null;
+  // "<FACULTY> <COLOUR>" once a colour is drawn at the first check-in; until then the
+  // faculty name alone. houseId is the colour, which is what the leaderboard lists.
+  const myHouse = houseById(user?.houseId);
+  const houseId = myHouse?.colorGroup ?? null;
+  const facultyName = FACULTIES.find((f) => f.id === user?.faculty)?.id;
   const houseInfo = {
-    name: myHouse?.name ?? t.unassigned,
-    color: myHouse?.color ?? "#a1a1aa",
+    name: myHouse?.name ?? facultyName ?? t.unassigned,
+    note: myHouse || !facultyName ? null : t.unassigned,
+    color: myHouse?.color ?? "#d4d4d8",
     textColor: myHouse ? readableColor(myHouse.color) : "var(--text-muted)",
   };
 
@@ -178,6 +181,7 @@ export default function DigitalIdPage() {
               {houseInfo.name}
             </p>
             <span aria-hidden style={{ height: 8, borderRadius: 99, background: houseInfo.color, boxShadow: SWATCH_OUTLINE }} />
+            {houseInfo.note && <span style={{ fontSize: 12, fontWeight: 700, color: "var(--text-muted)" }}>{houseInfo.note}</span>}
           </div>
         )}
 
@@ -411,7 +415,7 @@ export default function DigitalIdPage() {
                       <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                         <span style={{ fontSize: 12, fontWeight: 900, color: idx === 0 ? "#fbbf24" : "var(--text-muted)", width: 14 }}>{idx + 1}</span>
                         <span style={{ fontSize: 14, fontWeight: 800, color: "var(--text-primary)" }}>
-                          {h.name}
+                          {colorLabel(t, h.id)}
                         </span>
                         {isUserHouse && <span style={{ fontSize: 9, fontWeight: 900, background: readableColor(h.color), color: "#fff", padding: "2px 6px", borderRadius: 6 }}>YOU</span>}
                       </div>

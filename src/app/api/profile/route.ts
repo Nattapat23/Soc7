@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
-import { DEFAULT_FACULTY, FACULTY_IDS, facultyFromStudentId, houseForFaculty } from "@/lib/faculties";
+import { DEFAULT_FACULTY, FACULTY_IDS, facultyFromStudentId } from "@/lib/faculties";
 import { AuditService, getClientIp } from "@/modules/audit/audit.service";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 
@@ -146,14 +146,15 @@ export async function POST(req: Request) {
     }
 
     // 2. Update User in a transaction so the guard + PDPA audit write commit
-    // atomically. The house follows directly from the faculty (one house each).
+    // atomically. The house colour is NOT drawn here but at the first check-in
+    // (ScannerService.ensureHouseAssigned).
     // Postgres row locking makes the WHERE profileCompleted=false race-safe.
     //
     // Faculty is also the admin data scope (src/lib/faculty-scope.ts), so staff must
     // not pick their own here: only super_admin may choose one freely, a faculty
     // already assigned to a staff account wins, and unassigned staff (admins, SMO,
-    // club/major presidents) stay unassigned until a super_admin assigns them. Their
-    // house, which grants no access to admin data, still follows their student id. Plain students always get the one derived from their student id.
+    // club/major presidents) stay unassigned until a super_admin assigns them.
+    // Plain students always get the one derived from their student id.
     const actorRoles = effectiveRoles(session.user.role, session.user.roles);
     const isStaff = isAdmin || actorRoles.some((r) => r !== "student");
     const faculty = actorRoles.includes("super_admin")
@@ -167,7 +168,6 @@ export async function POST(req: Request) {
         .set({
           ...data,
           faculty,
-          houseId: houseForFaculty(faculty ?? facultyFromStudentId(data.studentId))?.id ?? null,
           profileCompleted: true,
           updatedAt: new Date(),
         })

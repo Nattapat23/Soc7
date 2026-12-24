@@ -44,7 +44,7 @@ async function reset() {
         color: house.color, 
         points: 0,
         faculty: house.faculty,
-        colorGroup: house.id,
+        colorGroup: house.colorGroup,
       });
       console.log(`    ✅ House: ${house.name}`);
     }

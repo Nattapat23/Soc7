@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   FACULTIES,
   HOUSES,
+  colorLabel,
   contrastOnWhite,
   facultyFromStudentId,
   houseById,
-  houseForFaculty,
   isFacultyId,
   normalizeFaculty,
   readableColor,
@@ -32,19 +32,22 @@ describe("facultyFromStudentId", () => {
 });
 
 describe("houses", () => {
-  it("has one house per faculty, named after the faculty and its colour", () => {
-    expect(HOUSES.map((h) => h.name)).toEqual([
-      "SOC BLUE", "ACCBA TURQUOISE", "LAW PURPLE", "POLSCI NAVY", "ECON PINK", "HUMAN WHITE", "MASSCOM SILVER",
-    ]);
+  it("has 4 colours for each of the 7 faculties", () => {
+    expect(HOUSES).toHaveLength(28);
+    expect(new Set(HOUSES.map((h) => h.id)).size).toBe(28);
+    expect(houseById("masscom-red")).toEqual({
+      id: "masscom-red", faculty: "MASSCOM", colorGroup: "red", name: "MASSCOM RED", color: "#ef4444",
+    });
     expect(new Set(FACULTIES.map((f) => f.code)).size).toBe(7);
   });
 
-  it("resolves by id and faculty, and gives legacy values no house", () => {
-    expect(houseById("masscom")?.faculty).toBe("MASSCOM");
-    expect(houseForFaculty("LAW")?.id).toBe("law");
-    for (const id of ["red", "masscom-red", "", null]) expect(houseById(id)).toBeNull();
-    expect(houseForFaculty("CAMT")).toBeNull();
-    expect(houseForFaculty(null)).toBeNull();
+  it("gives retired ids no house", () => {
+    for (const id of ["red", "arch-red", "masscom", "", null]) expect(houseById(id)).toBeNull();
+  });
+
+  it("translates colour names", () => {
+    expect(colorLabel({ colorRed: "แดง" }, "red")).toBe("แดง");
+    expect(colorLabel({}, "blue")).toBe("BLUE");
   });
 
   it("keeps CAMT valid for existing rows only", () => {
@@ -56,7 +59,7 @@ describe("houses", () => {
 
 describe("readableColor", () => {
   it("makes every house colour legible as text on white", () => {
-    for (const h of HOUSES) expect(contrastOnWhite(readableColor(h.color))).toBeGreaterThanOrEqual(4.5);
+    for (const c of [...HOUSES, ...FACULTIES]) expect(contrastOnWhite(readableColor(c.color))).toBeGreaterThanOrEqual(4.5);
   });
   it("leaves already-legible and non-hex colours alone", () => {
     expect(readableColor("#173c6e")).toBe("#173c6e");

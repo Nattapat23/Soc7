@@ -2,7 +2,7 @@
  * Database Seed Script
  * Run with: npx tsx src/db/seed.ts
  *
- * Seeds the 7 faculty houses and the super admins.
+ * Seeds the 28 houses (7 faculties × 4 colours) and the super admins.
  * Must be run once after the initial `npm run db:push`.
  */
 import { db } from "./index";
@@ -32,12 +32,12 @@ async function seed() {
         color: house.color,
         points: 0,
         faculty: house.faculty,
-        colorGroup: house.id,
+        colorGroup: house.colorGroup,
       })
       .onConflictDoUpdate({
         target: houses.id,
         // Never overwrite points on re-seed; only keep display/grouping in sync.
-        set: { name: house.name, color: house.color, faculty: house.faculty, colorGroup: house.id }
+        set: { name: house.name, color: house.color, faculty: house.faculty, colorGroup: house.colorGroup }
       });
     console.log(`  ✅ House: ${house.faculty} / ${house.name}`);
   }

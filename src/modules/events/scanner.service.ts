@@ -4,10 +4,11 @@ import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { UsersService } from "../users/users.service";
 import { EventsService } from "./events.service";
 import { AuditService } from "../audit/audit.service";
+import { HousesService } from "../houses/houses.service";
 import { canGiveIndividualScore } from "@/lib/admin-access";
 import { awardIndividualPoints } from "@/lib/award-individual-points";
 import { matchesFacultyScope, facultyRowCondition, type FacultyViewScope } from "@/lib/faculty-scope";
-import { houseForFaculty, type FacultyId } from "@/lib/faculties";
+import { facultyFromStudentId, type FacultyId } from "@/lib/faculties";
 
 type ResolvedStudent = NonNullable<Awaited<ReturnType<typeof UsersService.resolveStudentByToken>>>;
 type DBTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -625,11 +626,9 @@ export class ScannerService {
   }
 
   /**
-   * Ensures a student has their faculty's house by the time they check in
-   * (onboarding sets it; this covers accounts that predate the 7 faculty houses).
-   * If the student already has one, returns it unchanged. Otherwise persists it
-   * race-safely (the WHERE house_id IS NULL guard means a concurrent scan can't
-   * double-assign). Returns the house fields to surface in the scan result.
+   * Draws the student's house at FIRST CHECK-IN: a random, balanced colour within
+   * their faculty (HousesService.assignRandomHouse). A student who already has one
+   * keeps it. Returns the house fields to surface in the scan result.
    */
   private static async ensureHouseAssigned(
     student: ResolvedStudent
@@ -642,13 +641,10 @@ export class ScannerService {
       };
     }
 
-    const houseId = houseForFaculty(student.faculty)?.id;
-    if (houseId) {
-      await db
-        .update(users)
-        .set({ houseId, updatedAt: new Date() })
-        .where(and(eq(users.id, student.id), isNull(users.houseId)));
-    }
+    await HousesService.assignRandomHouse(
+      student.id,
+      student.faculty ?? facultyFromStudentId(student.studentId),
+    );
 
     // Re-read so a concurrent scan that won the race is reflected too.
     const fresh = await db.query.users.findFirst({

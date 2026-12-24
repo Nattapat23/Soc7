@@ -1413,21 +1413,20 @@ async function migrate() {
   `;
   console.log("  ✅ RLS enabled on all public tables (no policies → Data API sees nothing)");
 
-  // 7 faculty houses (one per faculty, named "<FACULTY> <COLOUR>") replacing the
-  // faculty×colour houses. ids, names and colours come from src/lib/faculties.ts.
-  // Upsert ⇒ idempotent; `points` is never overwritten. The 16 old rows are left in
+  // 28 houses: 7 faculties × 4 shared colours, named "<FACULTY> <COLOUR>". ids, names and colours come from src/lib/faculties.ts.
+  // Upsert ⇒ idempotent; `points` is never overwritten. Retired rows are left in
   // place (score_history references them) — the app only reads HOUSE_IDS. Must stay
   // after the older rename step, which matches MASSCOM houses by faculty.
   for (const h of HOUSES) {
     await sql`
       INSERT INTO houses (id, name, color, points, faculty, color_group)
-      VALUES (${h.id}, ${h.name}, ${h.color}, 0, ${h.faculty}, ${h.id})
+      VALUES (${h.id}, ${h.name}, ${h.color}, 0, ${h.faculty}, ${h.colorGroup})
       ON CONFLICT (id) DO UPDATE
       SET name = EXCLUDED.name, color = EXCLUDED.color,
           faculty = EXCLUDED.faculty, color_group = EXCLUDED.color_group
     `;
   }
-  console.log("  ✅ 7 faculty houses");
+  console.log("  ✅ 28 houses (7 faculties × 4 colours)");
 
   await sql.end();
   process.exit(0);

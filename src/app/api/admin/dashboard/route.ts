@@ -118,7 +118,7 @@ const getHouseMemberCounts = unstable_cache(
       .leftJoin(users, eq(users.houseId, houses.id))
       .where(and(inArray(houses.id, HOUSE_IDS), facultyKey === "ALL" ? undefined : eq(houses.faculty, facultyKey)))
       .groupBy(houses.id),
-  ["admin-dashboard-faculty-house-members"],
+  ["admin-dashboard-colour-house-members"],
   { revalidate: 15, tags: ["admin-dashboard-house-members"] },
 );
 

@@ -13,7 +13,7 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // The 7 faculty houses, ordered for a stable UI (retired rows are hidden).
+    // The 28 (faculty × colour) houses, ordered for a stable UI (retired rows are hidden).
     const list = await db.query.houses.findMany({
       where: (houses, { inArray }) => inArray(houses.id, HOUSE_IDS),
       columns: {
@@ -23,7 +23,7 @@ export async function GET() {
         points: true,
         faculty: true,
       },
-      orderBy: (houses, { asc }) => [asc(houses.faculty)],
+      orderBy: (houses, { asc }) => [asc(houses.faculty), asc(houses.colorGroup)],
     });
 
     return NextResponse.json(list);

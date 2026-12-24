@@ -18,7 +18,7 @@ Users,
 CalendarDays
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
-import { houseById, houseForFaculty } from "@/lib/faculties";
+import { houseById } from "@/lib/faculties";
 import { canEnterAdminAny, effectiveRoles } from "@/lib/admin-access";
 import { LanguageSwitcher } from "@/components/ui/LanguageSwitcher";
 import { useState, useRef, useEffect } from "react";
@@ -60,11 +60,11 @@ const primaryLinks = user ? [
 ];
 
 // Secondary destinations — live in the avatar ▾ account menu (and the mobile drawer).
-const myHouse = houseById(user?.houseId) ?? houseForFaculty(user?.faculty);
+const myHouse = houseById(user?.houseId);
 const secondaryLinks = user ? [
 { href: "/dashboard/id", label: t.digitalId || "Digital ID", icon: QrCode },
 // Members roster for the student's own house — only when they belong to one.
-...(myHouse ? [{ href: `/dashboard/houses/${myHouse.id}`, label: t.myHouse, icon: Users }] : []),
+...(myHouse ? [{ href: `/dashboard/houses/${myHouse.colorGroup}`, label: t.myHouse, icon: Users }] : []),
 { href: "/dashboard/profile", label: t.editProfile, icon: Settings },
 ] : [];
 

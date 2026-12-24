@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { Users, Trophy, ShieldAlert, Crown, MessageCircle, ChevronLeft, ChevronRight } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { StudentNav } from "@/components/layout/StudentNav";
-import { readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
+import { colorLabel, readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
 
 // Shared LINE group everyone joins (same group on the rankings page and every
 // house page).
@@ -14,7 +14,7 @@ const LINE_GROUP_URL =
   "https://line.me/ti/g2/82BVV3y9-l4YuhV5uqFWNMY52Dqg42ZpvYYNFQ?utm_source=invitation&utm_medium=link_copy&utm_campaign=default";
 
 type House = { id: string; name: string; color: string; points: number };
-type Member = { id: string; name: string; nickname: string | null; points: number };
+type Member = { id: string; name: string; nickname: string | null; points: number; faculty: string | null };
 
 export default function HouseMembersPage() {
   const { t, lang } = useLanguage();
@@ -75,7 +75,7 @@ export default function HouseMembersPage() {
     );
   }
 
-  // Text, borders and tints need the legible shade; the hero strip shows the official colour.
+  // Text, borders and tints need the legible shade; the hero strip shows the exact colour.
   const color = readableColor(house.color);
   const maxPoints = Math.max(...members.map((m) => m.points), 1);
 
@@ -110,7 +110,7 @@ export default function HouseMembersPage() {
           <div className="hero-glow" style={{ background: color }} />
           <div className="hero-meta">
             <span className="hero-eyebrow" style={{ color }}>{t.houseMembers}</span>
-            <h1 className="hero-name">{house.name}</h1>
+            <h1 className="hero-name">{colorLabel(t, house.id)}</h1>
             <span aria-hidden style={{ display: "block", height: 10, maxWidth: 240, borderRadius: 99, background: house.color, boxShadow: SWATCH_OUTLINE, marginBottom: 14 }} />
             <div className="hero-stats">
               <span className="hero-chip" style={{ borderColor: `${color}40`, color }}>
@@ -158,6 +158,7 @@ export default function HouseMembersPage() {
                       {m.nickname && <span className="podium-nick">({m.nickname})</span>}
                       {isMe && <span className="you-badge">{t.you || "YOU"}</span>}
                     </h3>
+                    {m.faculty && <span className="member-faculty">{m.faculty}</span>}
                     <div className="podium-points">
                       <span className="points-num" style={rankNum[i] === 1 ? { color } : undefined}>{m.points}</span>
                       <span className="points-unit">{t.points}</span>
@@ -184,6 +185,7 @@ export default function HouseMembersPage() {
                         {m.name} {m.nickname ? <span className="member-nick">({m.nickname})</span> : null}
                         {isMe && <span className="you-badge">{t.you || "YOU"}</span>}
                       </span>
+                      {m.faculty && <span className="member-faculty">{m.faculty}</span>}
                     </div>
                     <div className="member-progress">
                       <div className="member-bar" style={{ width: `${(m.points / maxPoints) * 100}%`, background: color }} />
@@ -388,6 +390,7 @@ export default function HouseMembersPage() {
           flex-shrink: 0;
         }
         .member-info { flex: 2; min-width: 0; }
+        .member-faculty { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; color: var(--text-muted); }
         .member-name { font-size: 15px; font-weight: 700; color: var(--text-primary); }
         .member-nick { color: var(--text-muted); font-weight: 600; }
         .member-progress {

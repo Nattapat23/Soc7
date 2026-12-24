@@ -1,13 +1,16 @@
-// The 7 participating CMU faculties. Each faculty IS one house: the house name is
-// the faculty's short name plus its official colour (e.g. "MASSCOM SILVER"), and a
-// student's faculty/house is read from digits 3-4 of their student id.
+// The 7 participating CMU faculties and the 4 shared colour houses.
+//
+// Every student is drawn at random into one of 4 colours WITHIN their faculty
+// (HousesService.assignRandomHouse), giving 7 × 4 = 28 rows in the houses
+// table, each named "<FACULTY> <COLOUR>" (e.g. "MASSCOM RED"). The same colour across
+// faculties is ONE house: the leaderboard and the member roster roll up by colour.
 //
 // Sources
-// - Faculty codes: CMU Registration Office faculty list
+// - Faculty codes (student-id digits 3-4): CMU Registration Office faculty list
 //   https://stdinfo.reg.cmu.ac.th/undergraduate/ListFaculty.php
 //   (id format: https://www1.reg.cmu.ac.th/KMs/km-files/km-core/km-core-62213.pdf)
-// - Colours: the "สีคณะ" HEX values on https://www.cmu.ac.th/th/cmu/symbol
-//   (`colorName` is our own short English label, not official wording.)
+// - Faculty colours (event tags only, not houses): the "สีคณะ" HEX values on
+//   https://www.cmu.ac.th/th/cmu/symbol
 
 export type HouseFacultyId = "SOC" | "ACCBA" | "LAW" | "POLSCI" | "ECON" | "HUMAN" | "MASSCOM";
 
@@ -24,18 +27,18 @@ export interface Faculty {
   code: string;
   name: string;
   nameTh: string;
-  colorName: string;
+  /** The faculty's official colour. Not a house colour. */
   color: string;
 }
 
 export const FACULTIES: Faculty[] = [
-  { id: "SOC", code: "04", name: "Social Sciences", nameTh: "สังคมศาสตร์", colorName: "BLUE", color: "#4ba2d8" },
-  { id: "ACCBA", code: "15", name: "Business Administration", nameTh: "บริหารธุรกิจ", colorName: "TURQUOISE", color: "#008eaa" },
-  { id: "LAW", code: "20", name: "Law", nameTh: "นิติศาสตร์", colorName: "PURPLE", color: "#b2a4d4" },
-  { id: "POLSCI", code: "19", name: "Political Science and Public Administration", nameTh: "รัฐศาสตร์และรัฐประศาสนศาสตร์", colorName: "NAVY", color: "#173c6e" },
-  { id: "ECON", code: "16", name: "Economics", nameTh: "เศรษฐศาสตร์", colorName: "PINK", color: "#ed4081" },
-  { id: "HUMAN", code: "01", name: "Humanities", nameTh: "มนุษยศาสตร์", colorName: "WHITE", color: "#ffffff" },
-  { id: "MASSCOM", code: "18", name: "Mass Communication", nameTh: "การสื่อสารมวลชน", colorName: "SILVER", color: "#838383" },
+  { id: "SOC", code: "04", name: "Social Sciences", nameTh: "สังคมศาสตร์", color: "#4ba2d8" },
+  { id: "ACCBA", code: "15", name: "Business Administration", nameTh: "บริหารธุรกิจ", color: "#008eaa" },
+  { id: "LAW", code: "20", name: "Law", nameTh: "นิติศาสตร์", color: "#b2a4d4" },
+  { id: "POLSCI", code: "19", name: "Political Science and Public Administration", nameTh: "รัฐศาสตร์และรัฐประศาสนศาสตร์", color: "#173c6e" },
+  { id: "ECON", code: "16", name: "Economics", nameTh: "เศรษฐศาสตร์", color: "#ed4081" },
+  { id: "HUMAN", code: "01", name: "Humanities", nameTh: "มนุษยศาสตร์", color: "#ffffff" },
+  { id: "MASSCOM", code: "18", name: "Mass Communication", nameTh: "การสื่อสารมวลชน", color: "#838383" },
 ];
 
 export const DEFAULT_FACULTY: FacultyId = "CAMT";
@@ -67,34 +70,52 @@ const LEGACY_CAMT_MAJORS = ["ANI", "DG", "DII", "MMIT", "SE"];
 export const majorsForFaculty = (faculty: unknown): string[] =>
   normalizeFaculty(faculty) === "CAMT" ? LEGACY_CAMT_MAJORS : [];
 
+export type ColorId = "red" | "green" | "yellow" | "blue";
+
+/** The 4 colour houses shared by every faculty. */
+export const COLORS: { id: ColorId; name: string; color: string }[] = [
+  { id: "red", name: "RED", color: "#ef4444" },
+  { id: "green", name: "GREEN", color: "#22c55e" },
+  { id: "yellow", name: "YELLOW", color: "#eab308" },
+  { id: "blue", name: "BLUE", color: "#3b82f6" },
+];
+
 export interface House {
-  /** houses.id, also the URL segment (/dashboard/houses/masscom). */
+  /** houses.id, e.g. "masscom-red". */
   id: string;
   faculty: HouseFacultyId;
+  colorGroup: ColorId;
   name: string;
   color: string;
 }
 
-export const HOUSES: House[] = FACULTIES.map((f) => ({
-  id: f.id.toLowerCase(),
-  faculty: f.id,
-  name: `${f.id} ${f.colorName}`,
-  color: f.color,
-}));
+export const HOUSES: House[] = FACULTIES.flatMap((f) =>
+  COLORS.map((c) => ({
+    id: `${f.id.toLowerCase()}-${c.id}`,
+    faculty: f.id,
+    colorGroup: c.id,
+    name: `${f.id} ${c.name}`,
+    color: c.color,
+  })),
+);
 
-/** The live house ids. The houses table also holds retired faculty×colour rows. */
+/** The live house ids. The houses table also holds retired rows. */
 export const HOUSE_IDS: string[] = HOUSES.map((h) => h.id);
 
 export const houseById = (id: string | null | undefined): House | null =>
-  HOUSES.find((h) => h.id === id?.toLowerCase()) ?? null;
+  HOUSES.find((h) => h.id === id) ?? null;
 
-export const houseForFaculty = (faculty: unknown): House | null =>
-  HOUSES.find((h) => h.faculty === faculty) ?? null;
+/** Translated colour name for a leaderboard/roster row ("red" → "แดง"). */
+export const colorLabel = (t: object, id: string): string => {
+  const c = COLORS.find((x) => x.id === id);
+  if (!c) return id;
+  return (t as Record<string, string>)[`color${c.id[0].toUpperCase()}${c.id.slice(1)}`] ?? c.name;
+};
 
 const NEUTRAL_COLOR = "#52525b";
 
 export const facultyAccentColor = (faculty: unknown): string =>
-  readableColor(houseForFaculty(faculty)?.color ?? NEUTRAL_COLOR);
+  readableColor(FACULTIES.find((f) => f.id === faculty)?.color ?? NEUTRAL_COLOR);
 
 /** WCAG contrast ratio of a #rrggbb colour against white. */
 export const contrastOnWhite = (hex: string): number => {
@@ -106,9 +127,9 @@ export const contrastOnWhite = (hex: string): number => {
 };
 
 /**
- * A shade of a house colour that is legible as text on white (and behind white text).
- * Official colours such as Humanities white or Law lavender are not, so swatches use
- * the exact official colour and text uses this. Non-hex input is returned unchanged.
+ * A shade of a house/faculty colour that is legible as text on white (and behind white text).
+ * House yellow and some faculty colours are not, so swatches use the exact colour and
+ * text uses this. Non-hex input is returned unchanged.
  */
 export function readableColor(color: string | null | undefined): string {
   if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return color || NEUTRAL_COLOR;
@@ -121,5 +142,5 @@ export function readableColor(color: string | null | undefined): string {
   return hex;
 }
 
-/** Hairline that keeps a swatch/bar visible when the house colour is white. */
+/** Hairline that keeps a swatch/bar visible on any background. */
 export const SWATCH_OUTLINE = "inset 0 0 0 1px rgba(0,0,0,0.18)";

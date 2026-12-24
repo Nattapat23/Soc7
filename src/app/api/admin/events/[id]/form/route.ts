@@ -12,7 +12,7 @@ import { revertFormAward } from "@/lib/award-points";
 import { revalidateLeaderboards } from "@/lib/leaderboard-cache";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 import { EventScopeService } from "@/modules/events/event-scope.service";
-import { HOUSE_IDS } from "@/lib/faculties";
+import { COLORS, houseById } from "@/lib/faculties";
 import { resolveFacultyViewScope, matchesFacultyScope } from "@/lib/faculty-scope";
 
 // Staff manage every event's forms, unscoped. club_president/major_president may
@@ -175,10 +175,10 @@ export async function GET(
 
     let identityVisibleSubmissions = 0;
     const result = allForms.map((formObj) => {
-      const houseStats: Record<string, number> = Object.fromEntries(HOUSE_IDS.map((id) => [id, 0]));
+      const houseStats: Record<string, number> = Object.fromEntries(COLORS.map((c) => [c.id, 0]));
       for (const sub of formObj.submissions) {
-        const hId = sub.user?.houseId;
-        if (hId && houseStats[hId] !== undefined) houseStats[hId]++;
+        const color = houseById(sub.user?.houseId)?.colorGroup;
+        if (color) houseStats[color]++;
       }
 
       const normalized = normalizeForm(formObj.questions);

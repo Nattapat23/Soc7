@@ -9,7 +9,7 @@ import {
   Plus, Sparkles, Trash2, Trophy, X, Zap,
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
-import { HOUSES, SWATCH_OUTLINE, houseById } from "@/lib/faculties";
+import { COLORS, SWATCH_OUTLINE, colorLabel, houseById } from "@/lib/faculties";
 import {
   normalizeForm,
   serializeForm,
@@ -2016,7 +2016,7 @@ export function EventFormBuilderModal({ eventId, eventTitle, onClose, onChanged 
                     <div>
                       <h4 style={{ fontSize: 16, fontWeight: 900, marginBottom: 20, display: "inline-flex", alignItems: "center", gap: 6 }}><BarChart3 size={16} style={{ flexShrink: 0 }} /> {t.fbHouseSubmissionStandings || "House Submission Standings"}</h4>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                        {HOUSES.map(({ id: hId, name, color }) => {
+                        {COLORS.map(({ id: hId, color }) => {
                           const count = formStats?.[hId] || 0;
                           return (
                             <div 
@@ -2031,7 +2031,7 @@ export function EventFormBuilderModal({ eventId, eventTitle, onClose, onChanged 
                                 textAlign: "center" 
                               }}
                             >
-                              <p style={{ fontSize: 12, fontWeight: 800, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>{name}</p>
+                              <p style={{ fontSize: 12, fontWeight: 800, color: "var(--text-muted)", textTransform: "uppercase", marginBottom: 6 }}>{colorLabel(t, hId)}</p>
                               <p style={{ fontSize: 32, fontWeight: 900, color: "var(--text-primary)" }}>{count}</p>
                               <p style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 4 }}>{t.fbSubmissionsCount || "submissions"}</p>
                             </div>

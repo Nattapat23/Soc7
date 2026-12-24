@@ -1,8 +1,8 @@
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { houses, users } from "@/db/schema";
-import { houseById, houseForFaculty } from "@/lib/faculties";
-import { and, eq } from "drizzle-orm";
+import { COLORS, HOUSES, houseById } from "@/lib/faculties";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 
@@ -11,7 +11,9 @@ export async function GET(
   { params }: { params: Promise<{ houseId: string }> }
 ) {
   try {
-    const meta = houseById((await params).houseId);
+    // The URL carries a colour ("red"); the house spans every faculty's row of it.
+    const param = (await params).houseId;
+    const meta = COLORS.find((c) => c.id === param);
     if (!meta) {
       return NextResponse.json({ error: "House not found" }, { status: 404 });
     }
@@ -22,36 +24,37 @@ export async function GET(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Members are visible only to students of that same house. Read the viewer from
+    // Members are visible only to students of that same colour. Read the viewer from
     // the DB rather than the session token, which can be stale. The URL is guessable,
     // so this guard is what enforces "own house only".
     const viewer = await db.query.users.findFirst({
       where: eq(users.id, session.user.id),
-      columns: { houseId: true, faculty: true },
+      columns: { houseId: true },
     });
     const isAdmin = ["super_admin", "admin", "registration", "organizer"].includes(session.user.role || "")
       || isGlobalRegistrationPosition(effectiveRoles(session.user.role, session.user.roles), session.user.smoPosition, session.user.anusmoPosition);
-    const viewerHouse = houseById(viewer?.houseId) ?? houseForFaculty(viewer?.faculty);
-    if (!isAdmin && viewerHouse?.id !== meta.id) {
+    if (!isAdmin && houseById(viewer?.houseId)?.colorGroup !== meta.id) {
       return NextResponse.json(
         { error: "Forbidden: you can only view your own house" },
         { status: 403 }
       );
     }
 
-    const row = await db.query.houses.findFirst({
-      where: eq(houses.id, meta.id),
-      columns: { points: true },
-    });
-    const house = { id: meta.id, name: meta.name, color: meta.color, points: row?.points ?? 0 };
+    const houseIds = HOUSES.filter((h) => h.colorGroup === meta.id).map((h) => h.id);
+    const [{ points }] = await db
+      .select({ points: sql<number>`coalesce(sum(${houses.points}), 0)::int` })
+      .from(houses)
+      .where(inArray(houses.id, houseIds));
+    const house = { ...meta, points };
 
     const members = await db.query.users.findMany({
-      where: and(eq(users.houseId, meta.id), eq(users.profileCompleted, true)),
+      where: and(inArray(users.houseId, houseIds), eq(users.profileCompleted, true)),
       columns: {
         id: true,
         name: true,
         nickname: true,
         points: true,
+        faculty: true,
       },
       // Deterministic tie-break: equal points sort by id so rows don't shuffle
       // between refreshes (matches the leaderboard ordering).

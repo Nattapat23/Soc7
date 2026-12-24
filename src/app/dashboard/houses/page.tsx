@@ -16,7 +16,7 @@ import {
   ChevronRight,
   ChevronRight as ArrowRight
 } from "lucide-react";
-import { houseById, houseForFaculty, readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
+import { colorLabel, houseById, readableColor, SWATCH_OUTLINE } from "@/lib/faculties";
 import { StudentNav } from "@/components/layout/StudentNav";
 
 // Shared LINE group everyone joins (same group on both rankings tabs and every
@@ -283,7 +283,7 @@ export default function HousesPage() {
 
   // The student's own house and its rank within the (points-sorted) standings —
   // surfaced as a dedicated "Your House" card.
-  const myHouseKey = (houseById(myHouseId) ?? houseForFaculty(session?.user?.faculty))?.id;
+  const myHouseKey = houseById(myHouseId)?.colorGroup;
   const myHouseIndex = houses.findIndex(h => h.id === myHouseKey);
   const myHouse = myHouseIndex >= 0 ? houses[myHouseIndex] : null;
   const myHouseRank = myHouseIndex >= 0 ? myHouseIndex + 1 : null;
@@ -383,7 +383,7 @@ export default function HousesPage() {
               {houses[1] && (
                 <div className="podium-card second-place" style={{ borderBottom: `8px solid ${houses[1].color}`, outline: "1px solid rgba(0,0,0,0.12)" }}>
                   <div className="podium-rank-badge rank-second">2</div>
-                  <h3 className="podium-name house-name">{houses[1].name}</h3>
+                  <h3 className="podium-name house-name">{colorLabel(t, houses[1].id)}</h3>
                   <div className="podium-points">
                     <span className="points-num">{houses[1].points}</span>
                     <span className="points-unit">{t.points}</span>
@@ -398,7 +398,7 @@ export default function HousesPage() {
                     <Crown size={32} fill="#fbbf24" strokeWidth={1.5} />
                   </div>
                   <div className="podium-rank-badge rank-first">1</div>
-                  <h3 className="podium-name house-name">{houses[0].name}</h3>
+                  <h3 className="podium-name house-name">{colorLabel(t, houses[0].id)}</h3>
                   <div className="podium-points">
                     <span className="points-num highlight-points">{houses[0].points}</span>
                     <span className="points-unit">{t.points}</span>
@@ -410,7 +410,7 @@ export default function HousesPage() {
               {houses[2] && (
                 <div className="podium-card third-place" style={{ borderBottom: `8px solid ${houses[2].color}`, outline: "1px solid rgba(0,0,0,0.12)" }}>
                   <div className="podium-rank-badge rank-third">3</div>
-                  <h3 className="podium-name house-name">{houses[2].name}</h3>
+                  <h3 className="podium-name house-name">{colorLabel(t, houses[2].id)}</h3>
                   <div className="podium-points">
                     <span className="points-num">{houses[2].points}</span>
                     <span className="points-unit">{t.points}</span>
@@ -438,7 +438,7 @@ export default function HousesPage() {
                 <span className="mh-accent" />
                 <div className="mh-info">
                   <span className="mh-eyebrow">{t.yourHouse}</span>
-                  <span className="mh-name">{myHouse.name}</span>
+                  <span className="mh-name">{houseById(myHouseId)?.name}</span>
                   <div className="mh-meta">
                     {myHouseRank && (
                       <span className="mh-rank-chip">#{myHouseRank}</span>
@@ -465,7 +465,7 @@ export default function HousesPage() {
                     <div className="standings-info">
                       <span className="standings-name">
                         <span aria-hidden style={{ display: "inline-block", width: 12, height: 12, borderRadius: "50%", marginRight: 8, background: h.color, boxShadow: SWATCH_OUTLINE }} />
-                        {h.name}
+                        {colorLabel(t, h.id)}
                       </span>
                     </div>
                     <div className="standings-progress-container">
