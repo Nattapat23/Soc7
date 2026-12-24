@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { getFormAvailability } from "@/lib/form-access";
 import { isFirstYearStudent } from "@/lib/event-access";
 import { ClubsService } from "@/modules/clubs/clubs.service";
-import { resolveFacultyViewScope, matchesFacultyScope } from "@/lib/faculty-scope";
+import { resolveFacultyViewScope, canViewEventFaculty } from "@/lib/faculty-scope";
 
 // POST /api/events/[id]/register — One-click registration (FE-05)
 export async function POST(
@@ -135,7 +135,7 @@ export async function POST(
     if (!profile.previewAccess) {
       const myRoles = session.user.roles?.length ? session.user.roles : [userRole];
       const facultyScope = resolveFacultyViewScope(myRoles, profile.faculty);
-      if (!matchesFacultyScope(event.faculty, facultyScope)) {
+      if (!canViewEventFaculty(event.faculty, facultyScope)) {
         return NextResponse.json({ error: "You are not eligible to register for this event" }, { status: 403 });
       }
     }

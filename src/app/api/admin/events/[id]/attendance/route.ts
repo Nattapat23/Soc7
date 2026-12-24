@@ -7,7 +7,7 @@ import { AuditService, getClientIp } from "@/modules/audit/audit.service";
 import { EventScopeService } from "@/modules/events/event-scope.service";
 import { isGlobalRegistrationPosition } from "@/lib/admin-access";
 import { redactEmergencyContacts } from "@/lib/emergency-contacts";
-import { resolveFacultyViewScope, matchesFacultyScope } from "@/lib/faculty-scope";
+import { resolveFacultyViewScope, matchesFacultyScope, canViewEventFaculty } from "@/lib/faculty-scope";
 
 // Columns read for a normal/staff roster. Medical free-text + emergency contacts
 // are fetched so super_admin/admin (and, per the sanitize step, a club/major
@@ -128,7 +128,7 @@ export async function GET(
         where: eq(events.id, eventId),
         columns: { faculty: true },
       });
-      if (!evFaculty || !matchesFacultyScope(evFaculty.faculty, facultyScope)) {
+      if (!evFaculty || !canViewEventFaculty(evFaculty.faculty, facultyScope)) {
         return NextResponse.json({ error: "Event not found" }, { status: 404 });
       }
     }

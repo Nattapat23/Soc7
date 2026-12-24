@@ -4,7 +4,7 @@ import { events, attendance, eventSessions, eventProposals } from "@/db/schema";
 import { effectiveRoles, isGlobalRegistrationPosition } from "@/lib/admin-access";
 import { AuditService, getClientIp } from "@/modules/audit/audit.service";
 import { EventScopeService } from "@/modules/events/event-scope.service";
-import { resolveFacultyViewScope, resolveWriteFaculty, matchesFacultyScope } from "@/lib/faculty-scope";
+import { resolveFacultyViewScope, resolveWriteFaculty, canViewEventFaculty } from "@/lib/faculty-scope";
 import { and, eq, sql } from "drizzle-orm";
 import { unstable_cache } from "next/cache";
 import { NextResponse } from "next/server";
@@ -192,7 +192,7 @@ export async function GET() {
     // then the existing president-ownership scope narrows further within it.
     const facultyScoped = facultyScope.global
       ? eventsWithCount
-      : eventsWithCount.filter((e) => matchesFacultyScope(e.faculty, facultyScope));
+      : eventsWithCount.filter((e) => canViewEventFaculty(e.faculty, facultyScope));
 
     const scoped = presidentScope
       ? EventScopeService.filterEventsByScope(facultyScoped, presidentScope)

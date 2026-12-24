@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { AuditService, getClientIp } from "@/modules/audit/audit.service";
 import { EventScopeService } from "@/modules/events/event-scope.service";
 import { redactEmergencyContacts } from "@/lib/emergency-contacts";
-import { resolveFacultyViewScope, matchesFacultyScope } from "@/lib/faculty-scope";
+import { resolveFacultyViewScope, matchesFacultyScope, canViewEventFaculty } from "@/lib/faculty-scope";
 
 // xlsx is a CommonJS package — keep this route on the Node.js runtime.
 export const runtime = "nodejs";
@@ -115,7 +115,7 @@ export async function GET(
     // below), an axis clubs don't carry a faculty for — gating on
     // event.faculty here would wrongly lock a president out of an event they
     // legitimately manage in a different faculty than whoever staff-created it.
-    if (!facultyScope.global && !isPresidentRole && !matchesFacultyScope(event.faculty, facultyScope)) {
+    if (!facultyScope.global && !isPresidentRole && !canViewEventFaculty(event.faculty, facultyScope)) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
 

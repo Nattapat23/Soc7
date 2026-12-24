@@ -10,6 +10,41 @@ const AWARD_LOCK_KEY = 728193;
 // independently of the event-winner run without the two blocking each other.
 const FORM_AWARD_LOCK_KEY = 728194;
 
+/** Reads pg_try_advisory_xact_lock's result from postgres-js (rows) or PGlite ({ rows }). */
+function gotLock(result: unknown): boolean {
+  const rows = (Array.isArray(result) ? result : (result as { rows?: unknown[] }).rows ?? []) as { locked?: unknown }[];
+  const raw = rows[0]?.locked;
+  return raw === true || raw === "t" || raw === "true";
+}
+
+/**
+ * Counts people per colour, since one colour is one house across all faculties.
+ * Points still live on a faculty × colour row, so each colour is represented by its
+ * row with the most people: crediting that single row pays the colour exactly once.
+ */
+function tallyByColour(
+  houseIds: (string | null | undefined)[],
+  dbHouses: { id: string; name: string; colorGroup: string }[],
+): { houseId: string; name: string; count: number }[] {
+  const rows = new Map<string, number>();
+  for (const id of houseIds) if (id) rows.set(id, (rows.get(id) ?? 0) + 1);
+
+  const colours = new Map<string, { houseId: string; name: string; count: number; top: number }>();
+  for (const house of dbHouses) {
+    const n = rows.get(house.id);
+    if (!n) continue;
+    const c = colours.get(house.colorGroup);
+    if (!c) {
+      colours.set(house.colorGroup, { houseId: house.id, name: house.name, count: n, top: n });
+      continue;
+    }
+    c.name = house.colorGroup.toUpperCase(); // spans faculties, so name the colour alone
+    c.count += n;
+    if (n > c.top) { c.houseId = house.id; c.top = n; }
+  }
+  return [...colours.values()].map(({ houseId, name, count }) => ({ houseId, name, count }));
+}
+
 /**
  * Awards the event-winner bonus to the house with the most attendees for every
  * event that has ended and not yet been processed.
@@ -63,9 +98,7 @@ export async function checkAndAwardPastEventPoints() {
       const lockResult = await tx.execute<{ locked: unknown }>(
         sql`SELECT pg_try_advisory_xact_lock(${AWARD_LOCK_KEY}) AS locked`
       );
-      const raw = lockResult[0]?.locked;
-      const locked = raw === true || raw === "t" || raw === "true";
-      if (!locked) return; // another instance is already processing these events
+      if (!gotLock(lockResult)) return; // another instance is already processing these events
 
       // Re-fetch inside the lock so two racing callers can't both process an event.
       const pastEvents = await tx.query.events.findMany({
@@ -115,24 +148,8 @@ export async function checkAndAwardPastEventPoints() {
             // bonus reflects distinct people, not raw check-in rows. For single-session
             // events this is identical to before. (Per-day winner scoring is a parked
             // decision.)
-            const houseCounts: Record<string, { count: number; name: string; color: string }> = {};
-            const houseMap = new Map(dbHouses.map((h) => [h.id, h]));
-            const countedStudents = new Set<string>();
-
-            for (const att of attendees) {
-              const houseId = att.user?.houseId;
-              if (!houseId) continue;
-              if (countedStudents.has(att.studentId)) continue; // already counted on another day
-              countedStudents.add(att.studentId);
-              const houseObj = houseMap.get(houseId);
-              if (!houseObj) continue;
-              if (!houseCounts[houseId]) {
-                houseCounts[houseId] = { count: 0, name: houseObj.name, color: houseObj.color ?? "" };
-              }
-              houseCounts[houseId].count++;
-            }
-
-            const houseList = Object.entries(houseCounts);
+            const houseByStudent = new Map(attendees.map((att) => [att.studentId, att.user?.houseId]));
+            const houseList = tallyByColour([...houseByStudent.values()], dbHouses);
             if (houseList.length === 0) {
               // Everyone who checked in is unassigned to a house — record a house-less
               // activity row so it still shows in the feed, attributed to no house.
@@ -148,10 +165,10 @@ export async function checkAndAwardPastEventPoints() {
 
             // Winning house(s) — supports ties.
             let maxCount = -1;
-            for (const [, data] of houseList) {
+            for (const data of houseList) {
               if (data.count > maxCount) maxCount = data.count;
             }
-            const winners = houseList.filter(([, data]) => data.count === maxCount);
+            const winners = houseList.filter((data) => data.count === maxCount);
             const pointsToAward = event.pointsAwarded ?? 0;
 
             // No points configured for this event (e.g. a survey/sign-up) → nothing
@@ -168,7 +185,7 @@ export async function checkAndAwardPastEventPoints() {
               return;
             }
 
-            for (const [winnerHouseId, data] of winners) {
+            for (const { houseId: winnerHouseId, ...data } of winners) {
               await tx2
                 .update(houses)
                 .set({ points: sql`${houses.points} + ${pointsToAward}` })
@@ -251,9 +268,7 @@ export async function checkAndAwardClosedForms() {
       const lockResult = await tx.execute<{ locked: unknown }>(
         sql`SELECT pg_try_advisory_xact_lock(${FORM_AWARD_LOCK_KEY}) AS locked`
       );
-      const raw = lockResult[0]?.locked;
-      const locked = raw === true || raw === "t" || raw === "true";
-      if (!locked) return; // another instance is already processing closed forms
+      if (!gotLock(lockResult)) return; // another instance is already processing closed forms
 
       // Re-fetch inside the lock, with the submissions + each submitter's house.
       const closedForms = await tx.query.forms.findMany({
@@ -270,7 +285,6 @@ export async function checkAndAwardClosedForms() {
       });
 
       const dbHouses = await tx.query.houses.findMany();
-      const houseNameMap = new Map(dbHouses.map((h) => [h.id, h.name]));
 
       for (const formObj of closedForms) {
         // Isolate each form in its own SAVEPOINT so one poison form can't roll back
@@ -293,14 +307,7 @@ export async function checkAndAwardClosedForms() {
             if (flipped.length === 0) return; // someone else already awarded it
 
             // Count submissions per house (the contest metric: most completions wins).
-            const houseCounts: Record<string, number> = {};
-            for (const sub of formObj.submissions) {
-              const houseId = sub.user?.houseId;
-              if (!houseId) continue;
-              houseCounts[houseId] = (houseCounts[houseId] || 0) + 1;
-            }
-
-            const houseList = Object.entries(houseCounts);
+            const houseList = tallyByColour(formObj.submissions.map((sub) => sub.user?.houseId), dbHouses);
             if (houseList.length === 0) return; // closed with no eligible submissions
 
             const pointsToAward = formObj.pointsAwarded ?? 0;
@@ -319,23 +326,20 @@ export async function checkAndAwardClosedForms() {
             }
 
             let maxSubmissions = -1;
-            for (const [, count] of houseList) {
+            for (const { count } of houseList) {
               if (count > maxSubmissions) maxSubmissions = count;
             }
-            const winningHouseIds = houseList
-              .filter(([, count]) => count === maxSubmissions)
-              .map(([hId]) => hId);
+            const winningHouses = houseList
+              .filter(({ count }) => count === maxSubmissions);
 
-            for (const winnerId of winningHouseIds) {
-              const houseName = houseNameMap.get(winnerId) || winnerId;
-
+            for (const { houseId: winnerId, name: houseName } of winningHouses) {
               await tx2
                 .update(houses)
                 .set({ points: sql`${houses.points} + ${pointsToAward}` })
                 .where(eq(houses.id, winnerId));
 
               const reasonStr =
-                winningHouseIds.length > 1
+                winningHouses.length > 1
                   ? `Event Form Contest Tie Winner: ${houseName} House completed the evaluation form "${formObj.title}" most with ${maxSubmissions} submissions! Shared ${pointsToAward} PTS.`
                   : `Event Form Contest Winner: ${houseName} House completed the evaluation form "${formObj.title}" most with ${maxSubmissions} submissions! Received ${pointsToAward} PTS.`;
 

@@ -204,6 +204,7 @@ export const events = pgTable("events", {
   // (see src/lib/faculty-scope.ts) — an axis fully independent from
   // allowedMajors/allowedRoles/allowedClubs, which gate participant eligibility
   // WITHIN a faculty a viewer can already see, not across faculties.
+  // "ALL" (ALL_FACULTIES) = a joint event every faculty can see and join.
   faculty: text("faculty"),
   title: text("title").notNull(),
   description: text("description"),

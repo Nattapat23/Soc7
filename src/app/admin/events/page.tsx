@@ -18,7 +18,7 @@ import { useLanguage } from "@/lib/LanguageContext";
 import { usePolling } from "@/lib/usePolling";
 import { EventFormBuilderModal } from "@/components/admin/EventFormBuilderModal";
 import { isGlobalRegistrationPosition } from "@/lib/admin-access";
-import { FACULTIES, DEFAULT_FACULTY, facultyAccentColor } from "@/lib/faculties";
+import { ALL_FACULTIES, FACULTIES, DEFAULT_FACULTY, facultyAccentColor } from "@/lib/faculties";
 
 interface AdminEvent {
   id: string;
@@ -2933,11 +2933,11 @@ export default function AdminEventsPage() {
                     </label>
                     <p style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 10, fontWeight: 600 }}>
                       {lang === "th"
-                        ? "คณะที่กิจกรรมนี้เป็นของ — ควบคุมว่าใครเห็นกิจกรรมนี้บ้าง (ทีมงาน/นักศึกษาคณะอื่นจะไม่เห็น)"
-                        : "Which faculty this event belongs to — controls who can see it (staff/students of other faculties won't)."}
+                        ? "เลือกคณะเดียว: คณะอื่นจะไม่เห็นกิจกรรมนี้ เลือกทุกคณะ: นักศึกษาทุกคณะเห็นและเข้าร่วมได้"
+                        : "One faculty: other faculties won't see this event. All faculties: every student can see and join it."}
                     </p>
                     <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                      {FACULTIES.map((f) => {
+                      {[{ id: ALL_FACULTIES as string, name: lang === "th" ? "ทุกคณะ" : "All faculties" }, ...FACULTIES].map((f) => {
                         const isSelected = formData.faculty === f.id;
                         return (
                           <div
@@ -3448,7 +3448,7 @@ export default function AdminEventsPage() {
                           textTransform: "uppercase",
                         }}>
                           <Building2 size={10} style={{ flexShrink: 0 }} />
-                          <span>{FACULTIES.find((f) => f.id === (evt.faculty || DEFAULT_FACULTY))?.name || evt.faculty}</span>
+                          <span>{evt.faculty === ALL_FACULTIES ? (lang === "th" ? "ทุกคณะ" : "All faculties") : FACULTIES.find((f) => f.id === (evt.faculty || DEFAULT_FACULTY))?.name || evt.faculty}</span>
                         </div>
                       )}
                       {/* Managed-by badge — which president manages this event

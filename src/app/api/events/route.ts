@@ -7,7 +7,7 @@ import { unstable_cache } from "next/cache";
 import { getFormAvailability } from "@/lib/form-access";
 import { buildViewer, isEligibleFor, isEligibleForGuest } from "@/lib/event-access";
 import { ClubsService } from "@/modules/clubs/clubs.service";
-import { resolveFacultyViewScope, matchesFacultyScope } from "@/lib/faculty-scope";
+import { resolveFacultyViewScope, canViewEventFaculty } from "@/lib/faculty-scope";
 
 // Fail fast instead of hanging to the 300s platform default if the DB pooler stalls.
 export const maxDuration = 20;
@@ -140,7 +140,7 @@ export async function GET() {
       // regardless of the eligibility rules below (mirrors staff manually
       // walking someone into an out-of-faculty event via the scanner).
       if (attendanceMap.has(event.id)) return true;
-      if (!matchesFacultyScope(event.faculty, facultyScope)) return false;
+      if (!canViewEventFaculty(event.faculty, facultyScope)) return false;
       return isEligibleFor(event, viewer);
     });
 

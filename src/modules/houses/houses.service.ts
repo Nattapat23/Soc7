@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { houses, scoreHistory, users } from "@/db/schema";
+import { attendance, houses, scoreHistory, users } from "@/db/schema";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service";
 import { COLORS, HOUSES, HOUSE_IDS } from "@/lib/faculties";
@@ -11,25 +11,45 @@ const HOUSE_BALANCE_LOCK_KEY = 824517;
 
 export class HousesService {
   /**
-   * Draws a house for a student who has none: a random colour within their faculty,
-   * chosen among the colours with the fewest members so the 4 stay even. No-op if the
-   * faculty doesn't participate or the student already has a house.
+   * Draws a permanent house for a student who has none, at a check-in to `eventId`:
+   * the colour with the fewest people at that event (all faculties together, event
+   * staff not counted), then the fewest in the student's faculty, then at random.
+   * No-op if the faculty doesn't participate or the student already has a house.
    */
-  static async assignRandomHouse(userId: string, faculty: string | null | undefined): Promise<void> {
-    const options = HOUSES.filter((h) => h.faculty === faculty).map((h) => h.id);
+  static async assignRandomHouse(userId: string, faculty: string | null | undefined, eventId: string): Promise<void> {
+    const options = HOUSES.filter((h) => h.faculty === faculty);
     if (options.length === 0) return;
 
     await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(${HOUSE_BALANCE_LOCK_KEY})`);
-      const rows = await tx
+      const atEvent = await tx
+        .select({ color: houses.colorGroup, count: sql<number>`count(distinct ${users.id})::int` })
+        .from(attendance)
+        .innerJoin(users, eq(users.id, attendance.studentId))
+        .innerJoin(houses, eq(houses.id, users.houseId))
+        .where(and(
+          eq(attendance.eventId, eventId),
+          eq(attendance.status, "attended"),
+          eq(attendance.isStaff, false),
+          inArray(houses.id, HOUSE_IDS),
+        ))
+        .groupBy(houses.colorGroup);
+      const inFaculty = await tx
         .select({ houseId: users.houseId, count: sql<number>`count(*)::int` })
         .from(users)
-        .where(inArray(users.houseId, options))
+        .where(inArray(users.houseId, options.map((h) => h.id)))
         .groupBy(users.houseId);
-      const counts = new Map(rows.map((r) => [r.houseId, r.count]));
-      const fewest = Math.min(...options.map((id) => counts.get(id) ?? 0));
-      const candidates = options.filter((id) => (counts.get(id) ?? 0) === fewest);
-      const houseId = candidates[Math.floor(Math.random() * candidates.length)];
+      const eventCounts = new Map<string, number>(atEvent.map((r) => [r.color, r.count]));
+      const facultyCounts = new Map(inFaculty.map((r) => [r.houseId, r.count]));
+      const fewest = <T,>(items: T[], count: (item: T) => number) => {
+        const min = Math.min(...items.map(count));
+        return items.filter((item) => count(item) === min);
+      };
+      const candidates = fewest(
+        fewest(options, (h) => eventCounts.get(h.colorGroup) ?? 0),
+        (h) => facultyCounts.get(h.id) ?? 0,
+      );
+      const houseId = candidates[Math.floor(Math.random() * candidates.length)].id;
       await tx
         .update(users)
         .set({ houseId, updatedAt: new Date() })

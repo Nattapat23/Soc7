@@ -366,7 +366,7 @@ export class ScannerService {
         }
         const [preTestWarning, studentWithHouse] = await Promise.all([
           this.getPreTestWarning(eventId, student.id),
-          this.withAssignedHouse(student, studentWithMedical),
+          this.withAssignedHouse(student, studentWithMedical, eventId),
         ]);
         return {
           status: "success",
@@ -598,7 +598,7 @@ export class ScannerService {
 
       const [preTestWarning, studentWithHouse] = await Promise.all([
         this.getPreTestWarning(eventId, student.id),
-        this.withAssignedHouse(student, studentWithMedical),
+        this.withAssignedHouse(student, studentWithMedical, eventId),
       ]);
       return {
         status: "success_walk_in",
@@ -631,7 +631,8 @@ export class ScannerService {
    * keeps it. Returns the house fields to surface in the scan result.
    */
   private static async ensureHouseAssigned(
-    student: ResolvedStudent
+    student: ResolvedStudent,
+    eventId: string,
   ): Promise<{ name: string; id: string | null; color: string }> {
     if (student.houseId && student.house) {
       return {
@@ -644,6 +645,7 @@ export class ScannerService {
     await HousesService.assignRandomHouse(
       student.id,
       student.faculty ?? facultyFromStudentId(student.studentId),
+      eventId,
     );
 
     // Re-read so a concurrent scan that won the race is reflected too.
@@ -666,8 +668,8 @@ export class ScannerService {
    */
   private static async withAssignedHouse<
     T extends { house: string; houseId?: string | null; houseColor: string }
-  >(student: ResolvedStudent, info: T): Promise<T> {
-    const h = await this.ensureHouseAssigned(student);
+  >(student: ResolvedStudent, info: T, eventId: string): Promise<T> {
+    const h = await this.ensureHouseAssigned(student, eventId);
     return { ...info, house: h.name, houseId: h.id, houseColor: h.color };
   }
 

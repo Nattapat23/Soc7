@@ -7,7 +7,7 @@
 
 import { and, eq, isNull, or, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
-import { DEFAULT_FACULTY, type FacultyId, isFacultyId } from "@/lib/faculties";
+import { ALL_FACULTIES, DEFAULT_FACULTY, type FacultyId, isFacultyId } from "@/lib/faculties";
 
 // True iff a row's role(s) are nothing but "student" (or absent) — i.e. the
 // null->CAMT default below is safe to apply. A brand-new staff/leadership
@@ -78,16 +78,17 @@ export function facultyRowCondition(column: AnyPgColumn, faculty: FacultyId, rol
  * not create anything yet (unassigned staff account, or an invalid faculty
  * requested by a super_admin) — callers must reject the request in that case,
  * mirroring resolveFacultyViewScope's { faculty: null } deny-safe convention.
+ * ALL_FACULTIES (a joint event) is likewise a super_admin-only choice.
  */
 export function resolveWriteFaculty(
   roles: string[],
   rawFaculty: unknown,
   requestedFaculty: string | null | undefined,
-): FacultyId | null {
+): FacultyId | typeof ALL_FACULTIES | null {
   const scope = resolveFacultyViewScope(roles, rawFaculty);
   if (scope.global) {
     if (requestedFaculty == null) return DEFAULT_FACULTY;
-    return isFacultyId(requestedFaculty) ? requestedFaculty : null;
+    return requestedFaculty === ALL_FACULTIES || isFacultyId(requestedFaculty) ? requestedFaculty : null;
   }
   return scope.faculty;
 }
@@ -110,4 +111,16 @@ export function matchesFacultyScope(
   if (rowFaculty == null && !isStudentOnlyRow(rowRole, rowRoles)) return false;
   // Only a null faculty means CAMT; an unknown/retired one (e.g. 'ARCH') matches nobody.
   return (rowFaculty ?? DEFAULT_FACULTY) === scope.faculty;
+}
+
+/**
+ * May this viewer SEE the event? Like matchesFacultyScope, but a joint
+ * (ALL_FACULTIES) event is visible to every assigned faculty. Use only where the
+ * caller also filters any student rows by faculty. Editing, deleting, strikes and
+ * form responses keep matchesFacultyScope, so on a joint event those stay with
+ * super_admin.
+ */
+export function canViewEventFaculty(eventFaculty: unknown, scope: FacultyViewScope): boolean {
+  if (eventFaculty === ALL_FACULTIES) return scope.global || scope.faculty !== null;
+  return matchesFacultyScope(eventFaculty, scope);
 }

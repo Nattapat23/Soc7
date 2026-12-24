@@ -1,6 +1,6 @@
 // The 7 participating CMU faculties and the 4 shared colour houses.
 //
-// Every student is drawn at random into one of 4 colours WITHIN their faculty
+// Every student is drawn into one of 4 colours at their first check-in
 // (HousesService.assignRandomHouse), giving 7 × 4 = 28 rows in the houses
 // table, each named "<FACULTY> <COLOUR>" (e.g. "MASSCOM RED"). The same colour across
 // faculties is ONE house: the leaderboard and the member roster roll up by colour.
@@ -42,7 +42,9 @@ export const FACULTIES: Faculty[] = [
 ];
 
 export const DEFAULT_FACULTY: FacultyId = "CAMT";
-/** Every value users.faculty / events.faculty may hold. */
+/** events.faculty value for a joint event open to every faculty. Never a user's faculty. */
+export const ALL_FACULTIES = "ALL";
+/** Every value users.faculty may hold (events.faculty may also be ALL_FACULTIES). */
 export const FACULTY_IDS: FacultyId[] = [...FACULTIES.map((f) => f.id), DEFAULT_FACULTY];
 /** "SOC / ACCBA / …" for the "not a participating faculty" messages. */
 export const PARTICIPATING_FACULTIES_LABEL = FACULTIES.map((f) => f.id).join(" / ");
